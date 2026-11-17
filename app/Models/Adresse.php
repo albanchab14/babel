@@ -27,6 +27,7 @@ class Adresse extends Model
         'empreinte',
         'empreinte_livre',
         'texte_banni_id',
+        'a_convertir',
     ];
 
     protected function casts(): array
@@ -36,6 +37,7 @@ class Adresse extends Model
             'etagere' => 'integer',
             'volume' => 'integer',
             'page' => 'integer',
+            'a_convertir' => 'boolean',
             'created_at' => 'datetime',
         ];
     }
