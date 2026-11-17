@@ -9,8 +9,10 @@ use App\Models\Bibliotheque;
 use App\Models\Recherche;
 use App\Services\Babel\ActiviteService;
 use App\Services\Babel\BibliothequeLocaleService;
+use App\Services\Babel\ClientPairService;
 use App\Services\Babel\GenerateurAdresseAleatoire;
 use App\Services\Babel\RechercheService;
+use App\Services\Babel\ValidateurAdresse;
 use Babel\Moteur\Erreur\CodeErreur;
 use Babel\Moteur\Erreur\ErreurMoteur;
 use Babel\Moteur\Moteur;
@@ -38,6 +40,8 @@ class AppPageController extends Controller
         Moteur $moteur,
         ActiviteService $activite,
         BibliothequeLocaleService $bibliotheques,
+        ValidateurAdresse $validateur,
+        ClientPairService $clientPair,
     ): JsonResponse {
         $locale = $bibliotheques->locale($moteur);
         $identifiantBib = $request->query('bibliotheque');
@@ -57,16 +61,42 @@ class AppPageController extends Controller
             $bibCible = $locale;
         }
 
-        try {
-            $texte = $moteur->lire($adresse);
-        } catch (ErreurMoteur $e) {
-            $seulementHorsLimites = collect($e->erreurs())
-                ->every(fn ($err) => $err->code === CodeErreur::HorsLimites);
+        if ($bibCible->est_locale) {
+            try {
+                $texte = $moteur->lire($adresse);
+            } catch (ErreurMoteur $e) {
+                $seulementHorsLimites = collect($e->erreurs())
+                    ->every(fn ($err) => $err->code === CodeErreur::HorsLimites);
 
-            return response()->json(
-                ['erreurs' => $e->versTableau()],
-                $seulementHorsLimites ? 404 : 422,
-            );
+                return response()->json(
+                    ['erreurs' => $e->versTableau()],
+                    $seulementHorsLimites ? 404 : 422,
+                );
+            }
+        } else {
+            $validation = $validateur->valider($adresse);
+            if (! $validation['valide'] || $validation['niveau'] !== 'page') {
+                $erreurs = $validation['valide']
+                    ? [['code' => 'ERR_INVALID_ADDRESS_SYNTAX', 'champ' => 'page', 'message' => 'La page est absente ou mal écrite.']]
+                    : $validation['erreurs'];
+
+                $seulementHorsLimites = collect($erreurs)
+                    ->every(fn (array $err) => $err['code'] === CodeErreur::HorsLimites->value);
+
+                return response()->json(
+                    ['erreurs' => $erreurs],
+                    $seulementHorsLimites ? 404 : 422,
+                );
+            }
+
+            $resPair = $clientPair->lirePage($bibCible, $adresse);
+            if (! $resPair['ok']) {
+                $headers = isset($resPair['retry_after']) ? ['Retry-After' => (string) $resPair['retry_after']] : [];
+
+                return response()->json(['erreurs' => $resPair['erreurs']], $resPair['statut'], $headers);
+            }
+
+            $texte = $resPair['texte'];
         }
 
         $activite->enregistrerPageLue();

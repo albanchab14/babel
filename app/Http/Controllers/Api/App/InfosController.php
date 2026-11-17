@@ -53,8 +53,27 @@ class InfosController extends Controller
             'reseau' => [
                 'delai_pair_ms' => (int) config('babel.delai_pair_ms', 2000),
             ],
-            'temps_reel' => null,
+            'temps_reel' => $this->tempsReel(),
         ]);
+    }
+
+    /**
+     * @return array{protocole: string, cle: string, hote: string, port: int, tls: bool}|null
+     */
+    private function tempsReel(): ?array
+    {
+        $cle = config('broadcasting.connections.reverb.key');
+        if (config('broadcasting.default') !== 'reverb' || ! is_string($cle) || $cle === '') {
+            return null;
+        }
+
+        return [
+            'protocole' => 'pusher',
+            'cle' => $cle,
+            'hote' => (string) config('broadcasting.connections.reverb.options.host', 'localhost'),
+            'port' => (int) config('broadcasting.connections.reverb.options.port', 8080),
+            'tls' => config('broadcasting.connections.reverb.options.scheme', 'http') === 'https',
+        ];
     }
 
     public function bibliotheques(Moteur $moteur, BibliothequeLocaleService $bibliotheques): JsonResponse
