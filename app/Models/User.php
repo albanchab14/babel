@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasName;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['pseudo', 'email', 'password', 'role', 'suspendu_le', 'derniere_connexion_le'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -36,6 +39,16 @@ class User extends Authenticatable
     public function estSuspendu(): bool
     {
         return $this->suspendu_le !== null;
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->role === 'admin' && $this->suspendu_le === null;
+    }
+
+    public function getFilamentName(): string
+    {
+        return $this->pseudo;
     }
 
     /** @return HasMany<MarquePage, $this> */
