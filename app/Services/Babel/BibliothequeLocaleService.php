@@ -11,10 +11,10 @@ class BibliothequeLocaleService
     {
         return Bibliotheque::firstWhere('est_locale', true)
             ?? Bibliotheque::create([
-                'identifiant' => 'babel-locale',
-                'nom' => 'Bibliothèque de Babel',
+                'identifiant' => 'alban-babel',
+                'nom' => "La Bibliothèque d'Alban",
                 'description' => '',
-                'url_actuelle' => config('app.url', 'http://localhost:8000'),
+                'url_actuelle' => rtrim((string) config('app.url', 'http://localhost:8000'), '/'),
                 'est_locale' => true,
                 'etat' => 'en_ligne',
                 'echecs_consecutifs' => 0,

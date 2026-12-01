@@ -118,26 +118,104 @@ test('ModerationService bans and lifts texte banni with normalization and addres
         ->and($adr->fresh()->texte_banni_id)->toBeNull();
 });
 
-test('babel:annoncer-annuaire announces local library and updates peers', function () {
+test('babel:annoncer-annuaire announces local library, updates peers, detects key change, and outputs warnings', function () {
     config([
-        'babel.annuaire_url' => 'http://annuaire.test',
-        'babel.annuaire_secret' => 'secret-annonce',
-        'babel.public_url' => 'http://babel-local.test',
+        'babel.annuaire' => 'http://annuaire.test',
+        'babel.secret_annonce' => 'secret-annonce',
+        'app.url' => 'http://babel-local.test/',
     ]);
 
+    $ancienPair = Bibliotheque::factory()->create([
+        'identifiant' => 'pair-cle-changee',
+        'nom' => 'Ancien Nom',
+        'url_actuelle' => 'http://pair-cle.test',
+        'etat' => 'en_ligne',
+        'empreinte_cle' => str_repeat('0', 64),
+        'cle_changee_le' => null,
+    ]);
+
+    $nouvelleEmpreinte = str_repeat('b', 64);
+
     Http::fake([
-        'http://annuaire.test/annonce' => Http::response([
-            'bibliotheques' => [
-                ['identifiant' => 'babel-locale', 'nom' => 'Locale', 'url' => 'http://babel-local.test'],
-                ['identifiant' => 'pair-un', 'nom' => 'Pair Un', 'url' => 'http://pair-un.test'],
+        'http://annuaire.test/api/v1/annonce' => Http::response([
+            'bibliotheque' => ['identifiant' => 'alban-babel', 'nom' => "La Bibliothèque d'Alban"],
+            'pairs' => [
+                ['identifiant' => 'alban-babel', 'nom' => 'Locale', 'url' => 'http://babel-local.test', 'en_ligne' => true],
+                ['identifiant' => 'pair-un', 'nom' => 'Pair Un', 'url' => 'http://pair-un.test/', 'empreinte_cle' => str_repeat('a', 64), 'en_ligne' => true, 'derniere_annonce_le' => '2026-12-01T10:00:00+01:00'],
+                ['identifiant' => 'pair-deux', 'nom' => 'Pair Deux', 'url' => 'http://pair-deux.test', 'empreinte_cle' => str_repeat('c', 64), 'en_ligne' => false],
+                ['identifiant' => 'pair-cle-changee', 'nom' => 'Pair Clé Changée', 'url' => 'http://pair-cle.test', 'empreinte_cle' => $nouvelleEmpreinte, 'en_ligne' => true],
+            ],
+            'annonce_suivante_s' => 300,
+            'avertissements' => ['Avertissement test'],
+        ], 200),
+    ]);
+
+    $this->artisan('babel:annoncer-annuaire')
+        ->expectsOutputToContain('Avertissement test')
+        ->assertSuccessful();
+
+    Http::assertSent(function ($request) {
+        return $request->url() === 'http://annuaire.test/api/v1/annonce'
+            && $request->hasHeader('Authorization', 'Bearer secret-annonce')
+            && $request->data() === ['url' => 'http://babel-local.test'];
+    });
+
+    expect(Bibliotheque::where('identifiant', 'alban-babel')->count())->toBe(1);
+
+    $pairUn = Bibliotheque::firstWhere('identifiant', 'pair-un');
+    expect($pairUn)->not->toBeNull()
+        ->and($pairUn->url_actuelle)->toBe('http://pair-un.test')
+        ->and($pairUn->etat)->toBe('en_ligne')
+        ->and($pairUn->dernier_contact_le)->not->toBeNull()
+        ->and($pairUn->vue_annuaire_le)->not->toBeNull();
+
+    $pairDeux = Bibliotheque::firstWhere('identifiant', 'pair-deux');
+    expect($pairDeux)->not->toBeNull()
+        ->and($pairDeux->etat)->toBe('hors_ligne')
+        ->and($pairDeux->vue_annuaire_le)->not->toBeNull();
+
+    $ancienPair->refresh();
+    expect($ancienPair->empreinte_cle)->toBe($nouvelleEmpreinte)
+        ->and($ancienPair->cle_changee_le)->not->toBeNull();
+});
+
+test('babel:lire-pairs fetches peers from directory and updates state and key changes', function () {
+    config([
+        'babel.annuaire' => 'http://annuaire.test',
+        'babel.secret_annonce' => 'secret-annonce',
+    ]);
+
+    $existant = Bibliotheque::factory()->create([
+        'identifiant' => 'pair-existant',
+        'url_actuelle' => 'http://pair-existant.test',
+        'etat' => 'hors_ligne',
+        'empreinte_cle' => str_repeat('1', 64),
+        'cle_changee_le' => null,
+    ]);
+
+    $nouvelleEmpreinte = str_repeat('2', 64);
+
+    Http::fake([
+        'http://annuaire.test/api/v1/pairs' => Http::response([
+            'pairs' => [
+                ['identifiant' => 'alban-babel', 'nom' => 'Locale', 'url' => 'http://localhost:8000', 'en_ligne' => true],
+                ['identifiant' => 'pair-existant', 'nom' => 'Pair Existant MAJ', 'url' => 'http://pair-existant.test', 'empreinte_cle' => $nouvelleEmpreinte, 'en_ligne' => true, 'derniere_annonce_le' => '2026-12-01T12:00:00+01:00'],
             ],
         ], 200),
     ]);
 
-    $this->artisan('babel:annoncer-annuaire')->assertSuccessful();
+    $this->artisan('babel:lire-pairs')->assertSuccessful();
 
-    $pair = Bibliotheque::firstWhere('identifiant', 'pair-un');
-    expect($pair)->not->toBeNull()
-        ->and($pair->url_actuelle)->toBe('http://pair-un.test')
-        ->and($pair->vue_annuaire_le)->not->toBeNull();
+    Http::assertSent(function ($request) {
+        return $request->url() === 'http://annuaire.test/api/v1/pairs'
+            && $request->hasHeader('Authorization', 'Bearer secret-annonce');
+    });
+
+    $existant->refresh();
+    expect($existant->nom)->toBe('Pair Existant MAJ')
+        ->and($existant->etat)->toBe('en_ligne')
+        ->and($existant->empreinte_cle)->toBe($nouvelleEmpreinte)
+        ->and($existant->cle_changee_le)->not->toBeNull()
+        ->and($existant->dernier_contact_le)->not->toBeNull()
+        ->and($existant->vue_annuaire_le)->not->toBeNull();
 });

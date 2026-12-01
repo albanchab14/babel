@@ -23,7 +23,7 @@ beforeEach(function () {
 test('GET /api/v1/app/infos returns full configuration matching OpenAPI schema', function () {
     $this->getJson('/api/v1/app/infos')
         ->assertOk()
-        ->assertJsonPath('identifiant', 'babel-locale')
+        ->assertJsonPath('identifiant', 'alban-babel')
         ->assertJsonPath('inscriptions_ouvertes', true)
         ->assertJsonPath('constantes.longueur_page', 3200)
         ->assertJsonPath('limites.taille_lot_max', 50)
@@ -164,16 +164,20 @@ test('GET /api/v1/app/pages/{adresse} returns context for visitor and member and
     $autre = User::factory()->create();
     $jeton = $user->createToken('session')->plainTextToken;
 
-    $adr = Adresse::create([
-        'bibliotheque_id' => $locale->id,
-        'hexagone' => '0',
-        'mur' => 1,
-        'etagere' => 1,
-        'volume' => 1,
-        'page' => 1,
-        'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
-        'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
-    ]);
+    $adr = Adresse::firstOrCreate(
+        [
+            'bibliotheque_id' => $locale->id,
+            'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
+        ],
+        [
+            'hexagone' => '0',
+            'mur' => 1,
+            'etagere' => 1,
+            'volume' => 1,
+            'page' => 1,
+            'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
+        ],
+    );
 
     Vote::create(['utilisateur_id' => $user->id, 'adresse_id' => $adr->id, 'valeur' => 1]);
     MarquePage::create(['utilisateur_id' => $user->id, 'adresse_id' => $adr->id, 'titre' => 'Début']);

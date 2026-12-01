@@ -19,7 +19,7 @@ test('votes PUT, DELETE, and GET /app/moi/votes follow OpenAPI contract', functi
         ->putJson('/api/v1/app/pages/0-w1-s1-v1:1/vote', ['valeur' => 1])
         ->assertOk()
         ->assertExactJson([
-            'bibliotheque' => 'babel-locale',
+            'bibliotheque' => 'alban-babel',
             'adresse' => '0-w1-s1-v1:1',
             'mon_vote' => 1,
             'score' => 1,
@@ -65,7 +65,7 @@ test('marque-pages CRUD, duplicate 409, book filter, and member isolation (404)'
             'titre' => 'Page 1',
         ])
         ->assertStatus(201)
-        ->assertJsonPath('bibliotheque', 'babel-locale')
+        ->assertJsonPath('bibliotheque', 'alban-babel')
         ->assertJsonPath('adresse', '0-w1-s1-v1:1')
         ->assertJsonPath('titre', 'Page 1')
         ->assertJsonPath('a_convertir', false);

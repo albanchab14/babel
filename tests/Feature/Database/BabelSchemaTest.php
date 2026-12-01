@@ -45,18 +45,31 @@ test('all 14 MLD tables exist in database', function () {
     }
 });
 
-test('database seeder initializes local library, default settings, and admin user', function () {
+test('database seeder initializes local library, default settings, admin user, and public collection', function () {
     $this->seed(DatabaseSeeder::class);
 
     $moteur = app(Moteur::class);
     $locale = Bibliotheque::firstWhere('est_locale', true);
+    $admin = User::firstWhere('email', 'admin@babel.test');
+    $collection = Collection::where('utilisateur_id', $admin?->id)
+        ->where('est_publique', true)
+        ->whereNull('masque_le')
+        ->with(['pages.adresse'])
+        ->first();
 
     expect($locale)->not->toBeNull()
+        ->and($locale->identifiant)->toBe('alban-babel')
+        ->and($locale->nom)->toBe("La Bibliothèque d'Alban")
         ->and($locale->etat)->toBe('en_ligne')
         ->and($locale->empreinte_cle)->toBe($moteur->empreinte())
         ->and(Reglage::find('inscriptions_ouvertes')?->valeur)->toBe('1')
         ->and(Reglage::find('api_rate_limit')?->valeur)->toBe('60')
-        ->and(User::firstWhere('role', 'admin'))->not->toBeNull();
+        ->and($admin)->not->toBeNull()
+        ->and($admin?->role)->toBe('admin')
+        ->and($collection)->not->toBeNull()
+        ->and($collection?->pages)->toHaveCount(2)
+        ->and($collection?->pages->map(fn ($p) => $p->adresse->formater())->all())
+        ->toBe(['0-w1-s1-v1:1', '0-w1-s1-v1:2']);
 });
 
 test('uniqueness constraints are enforced on adresses, marque_pages, votes, and collection_pages', function () {

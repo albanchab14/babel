@@ -28,16 +28,20 @@ test('GET /api/v1/app/moi/export generates valid ExportCompte JSON with attachme
     $user = User::factory()->create(['pseudo' => 'borges', 'email' => 'borges@babel.test']);
     $jeton = $user->createToken('session')->plainTextToken;
 
-    $adr = Adresse::create([
-        'bibliotheque_id' => $locale->id,
-        'hexagone' => '0',
-        'mur' => 1,
-        'etagere' => 1,
-        'volume' => 1,
-        'page' => 1,
-        'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
-        'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
-    ]);
+    $adr = Adresse::firstOrCreate(
+        [
+            'bibliotheque_id' => $locale->id,
+            'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
+        ],
+        [
+            'hexagone' => '0',
+            'mur' => 1,
+            'etagere' => 1,
+            'volume' => 1,
+            'page' => 1,
+            'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
+        ],
+    );
 
     MarquePage::create(['utilisateur_id' => $user->id, 'adresse_id' => $adr->id, 'titre' => 'Début']);
     $col = Collection::create(['utilisateur_id' => $user->id, 'nom' => 'Ma Col', 'description' => '', 'est_publique' => true]);
@@ -51,7 +55,7 @@ test('GET /api/v1/app/moi/export generates valid ExportCompte JSON with attachme
         ->getJson('/api/v1/app/moi/export')
         ->assertOk()
         ->assertJsonPath('format', 'babel-export/v1')
-        ->assertJsonPath('bibliotheque', 'babel-locale')
+        ->assertJsonPath('bibliotheque', 'alban-babel')
         ->assertJsonPath('profil.pseudo', 'borges')
         ->assertJsonCount(1, 'marque_pages')
         ->assertJsonCount(1, 'collections')
@@ -61,7 +65,7 @@ test('GET /api/v1/app/moi/export generates valid ExportCompte JSON with attachme
         ->assertJsonPath('liens_courts.0.cible.type', 'collection')
         ->assertJsonPath('liens_courts.0.cible.collection', 0);
 
-    expect($res->headers->get('Content-Disposition'))->toContain('attachment; filename="babel-export-babel-locale-');
+    expect($res->headers->get('Content-Disposition'))->toContain('attachment; filename="babel-export-alban-babel-');
     expect($res->json('profil'))->not->toHaveKey('password');
 });
 
@@ -95,16 +99,20 @@ test('POST /api/v1/app/moi/import validates schema, merges bookmarks, forces pri
         ->assertJsonPath('erreurs.1.champ', 'marque_pages[0].adresse');
 
     // Existing local bookmark to test fusionnes count
-    $adrLocale = Adresse::create([
-        'bibliotheque_id' => $locale->id,
-        'hexagone' => '0',
-        'mur' => 1,
-        'etagere' => 1,
-        'volume' => 1,
-        'page' => 1,
-        'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
-        'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
-    ]);
+    $adrLocale = Adresse::firstOrCreate(
+        [
+            'bibliotheque_id' => $locale->id,
+            'empreinte' => hash('sha256', '0-w1-s1-v1:1'),
+        ],
+        [
+            'hexagone' => '0',
+            'mur' => 1,
+            'etagere' => 1,
+            'volume' => 1,
+            'page' => 1,
+            'empreinte_livre' => hash('sha256', '0-w1-s1-v1'),
+        ],
+    );
     MarquePage::create(['utilisateur_id' => $user->id, 'adresse_id' => $adrLocale->id]);
 
     $this->withToken($jeton)
@@ -114,7 +122,7 @@ test('POST /api/v1/app/moi/import validates schema, merges bookmarks, forces pri
             'bibliotheque' => 'ancienne',
             'profil' => ['pseudo' => 'borges', 'email' => 'borges@example.org', 'cree_le' => '2026-11-01T10:00:00+01:00'],
             'marque_pages' => [
-                ['bibliotheque' => 'babel-locale', 'adresse' => '0-w1-s1-v1:1', 'titre' => 'Doublon', 'cree_le' => '2026-11-01T10:00:00+01:00'],
+                ['bibliotheque' => 'alban-babel', 'adresse' => '0-w1-s1-v1:1', 'titre' => 'Doublon', 'cree_le' => '2026-11-01T10:00:00+01:00'],
                 ['bibliotheque' => 'ancienne', 'adresse' => '0-w1-s1-v1:2', 'titre' => 'Distant', 'cree_le' => '2026-11-01T10:00:00+01:00'],
             ],
             'collections' => [

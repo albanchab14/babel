@@ -85,7 +85,7 @@ test('InterrogerPairRechercheJob handles trouve, 429 occupe, 3rd failure hors_li
         'texte_normalise' => 'bonjour',
         'mode' => 'exact',
         'etat' => 'en_cours',
-        'locale' => ['bibliotheque' => 'babel-locale', 'adresse' => '0-w1-s1-v1:1'],
+        'locale' => ['bibliotheque' => 'alban-babel', 'adresse' => '0-w1-s1-v1:1'],
         'interroges' => ['pair-ok', 'pair-busy', 'pair-ko'],
         'absents' => [],
         'resultats' => [],

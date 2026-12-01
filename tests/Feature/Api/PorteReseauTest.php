@@ -26,8 +26,8 @@ test('GET /api/v1/identite returns local library identity matching OpenAPI schem
     $this->getJson('/api/v1/identite')
         ->assertOk()
         ->assertExactJson([
-            'identifiant' => 'babel-locale',
-            'nom' => 'Bibliothèque de Babel',
+            'identifiant' => 'alban-babel',
+            'nom' => "La Bibliothèque d'Alban",
             'description' => 'Bibliothèque locale du réseau Babel.',
             'empreinte_cle' => $moteur->empreinte(),
             'algorithme' => 'babel-moteur/v1',
@@ -40,7 +40,7 @@ test('GET /api/v1/pages/{adresse} reads valid page, increments activites_jour, a
     $this->getJson('/api/v1/pages/0-w1-s1-v1:1')
         ->assertOk()
         ->assertJsonStructure(['bibliotheque', 'adresse', 'texte'])
-        ->assertJsonPath('bibliotheque', 'babel-locale')
+        ->assertJsonPath('bibliotheque', 'alban-babel')
         ->assertJsonPath('adresse', '0-w1-s1-v1:1');
 
     expect(ActiviteJour::find(now()->toDateString())?->pages_lues)->toBe(1);
@@ -68,7 +68,7 @@ test('POST /api/v1/lectures returns ordered results and rejects > 50 addresses',
         'adresses' => ['0-w1-s1-v1:1', '0-w1-s1-v33:1'],
     ])
         ->assertOk()
-        ->assertJsonPath('bibliotheque', 'babel-locale')
+        ->assertJsonPath('bibliotheque', 'alban-babel')
         ->assertJsonPath('elements.0.adresse', '0-w1-s1-v1:1')
         ->assertJsonPath('elements.0.erreurs', null)
         ->assertJsonPath('elements.1.adresse', '0-w1-s1-v33:1')
@@ -113,7 +113,27 @@ test('POST /api/v1/recherches normalizes text, preserves edge spaces in page mod
         ->assertJsonPath('erreurs.0.code', 'ERR_EMPTY_QUERY');
 });
 
+test('DatabaseSeeder public collection is exposed on GET /api/v1/collections and /collections/{id}', function () {
+    $liste = $this->getJson('/api/v1/collections')
+        ->assertOk()
+        ->assertJsonPath('total', 1);
+
+    $id = $liste->json('elements.0.id');
+    expect($id)->toBeString();
+
+    $this->getJson("/api/v1/collections/{$id}")
+        ->assertOk()
+        ->assertJsonPath('id', $id)
+        ->assertJsonPath('nombre_pages', 2)
+        ->assertJsonPath('pages.0.bibliotheque', 'alban-babel')
+        ->assertJsonPath('pages.0.adresse', '0-w1-s1-v1:1')
+        ->assertJsonPath('pages.1.bibliotheque', 'alban-babel')
+        ->assertJsonPath('pages.1.adresse', '0-w1-s1-v1:2');
+});
+
 test('GET /api/v1/collections and /collections/{id} return string IDs and filter private/masked/banned content', function () {
+    Collection::query()->delete();
+
     $locale = Bibliotheque::firstWhere('est_locale', true);
     $user = User::factory()->create();
 
@@ -163,6 +183,9 @@ test('GET /api/v1/collections and /collections/{id} return string IDs and filter
 });
 
 test('GET /api/v1/pages-populaires ranks pages anonymously and excludes banned pages', function () {
+    CollectionPage::query()->delete();
+    Adresse::query()->delete();
+
     $locale = Bibliotheque::firstWhere('est_locale', true);
     $u1 = User::factory()->create();
     $u2 = User::factory()->create();
