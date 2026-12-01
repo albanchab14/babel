@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trimStrings(except: [
             'texte',
             'passage',
+            'adresse',
+            'adresses.*',
             'mot_de_passe',
             'mot_de_passe_actuel',
         ]);

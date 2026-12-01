@@ -82,6 +82,24 @@ test('POST /api/v1/lectures returns ordered results and rejects > 50 addresses',
         ->assertJsonPath('erreurs.0.champ', 'adresses');
 });
 
+test('POST /api/v1/lectures handles empty string and null elements with HTTP 200 and per-element errors', function () {
+    $this->postJson('/api/v1/lectures', [
+        'adresses' => ['0-w1-s1-v1:1', '', null],
+    ])
+        ->assertOk()
+        ->assertJsonPath('bibliotheque', 'alban-babel')
+        ->assertJsonPath('elements.0.adresse', '0-w1-s1-v1:1')
+        ->assertJsonPath('elements.0.erreurs', null)
+        ->assertJsonPath('elements.1.adresse', '')
+        ->assertJsonPath('elements.1.texte', null)
+        ->assertJsonPath('elements.1.erreurs.0.code', 'ERR_INVALID_ADDRESS_SYNTAX')
+        ->assertJsonPath('elements.1.erreurs.0.champ', 'adresse')
+        ->assertJsonPath('elements.2.adresse', '')
+        ->assertJsonPath('elements.2.texte', null)
+        ->assertJsonPath('elements.2.erreurs.0.code', 'ERR_INVALID_ADDRESS_SYNTAX')
+        ->assertJsonPath('elements.2.erreurs.0.champ', 'adresse');
+});
+
 test('POST /api/v1/recherches normalizes text, preserves edge spaces in page mode, and validates order', function () {
     $this->postJson('/api/v1/recherches', [
         'texte' => "Où est passé l'été ?",

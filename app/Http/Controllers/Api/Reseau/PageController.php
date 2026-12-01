@@ -48,13 +48,19 @@ class PageController extends Controller
     ): JsonResponse {
         $valide = $request->validate([
             'adresses' => ['required', 'array', 'min:1', 'max:50'],
-            'adresses.*' => ['required', 'string'],
         ]);
 
         $locale = $bibliotheques->locale($moteur);
         $elements = [];
 
-        foreach ($valide['adresses'] as $adr) {
+        foreach ($valide['adresses'] as $adrBrute) {
+            $adr = match (true) {
+                is_string($adrBrute) => $adrBrute,
+                $adrBrute === null => '',
+                is_scalar($adrBrute) => (string) $adrBrute,
+                default => '',
+            };
+
             try {
                 $texte = $moteur->lire($adr);
                 $elements[] = [
