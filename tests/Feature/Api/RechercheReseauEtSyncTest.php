@@ -169,3 +169,52 @@ test('babel:verifier-pairs detects key fingerprint change and babel:relever-text
         ->and($banni->texte)->toBe('texte interdit')
         ->and($banni->statut)->toBe('propose');
 });
+
+test('babel:verifier-pairs and InterrogerPairRechercheJob reject out-of-contract peer responses', function () {
+    Event::fake();
+
+    $pair = Bibliotheque::factory()->create([
+        'identifiant' => 'pair-contrat-ko',
+        'url_actuelle' => 'http://pair-contrat-ko.test',
+        'etat' => 'en_ligne',
+        'echecs_consecutifs' => 0,
+    ]);
+
+    $uuid = '99999999-8888-4777-8666-555555555555';
+    Cache::put("recherche_reseau:{$uuid}", [
+        'identifiant' => $uuid,
+        'texte_normalise' => 'bonjour',
+        'mode' => 'exact',
+        'etat' => 'en_cours',
+        'locale' => ['bibliotheque' => 'alban-babel', 'adresse' => '0-w1-s1-v1:1'],
+        'interroges' => ['pair-contrat-ko'],
+        'absents' => [],
+        'resultats' => [],
+        'lancee_le' => now()->toIso8601String(),
+    ], now()->addMinutes(15));
+
+    Http::fake([
+        'http://pair-contrat-ko.test/api/v1/identite' => Http::response([
+            'identifiant' => 'pair-contrat-ko',
+            'nom' => 'Pair KO',
+            'empreinte_cle' => 'pas-une-empreinte-sha256',
+            'algorithme' => 'inconnu',
+            'contrat' => '1.1.0',
+        ], 200),
+        'http://pair-contrat-ko.test/api/v1/recherches' => Http::response([
+            'bibliotheque' => 'pair-contrat-ko',
+            'texte_normalise' => 'bonjour',
+            'mode' => 'exact',
+            'adresse' => 'ADRESSE_HORS_CONTRAT',
+        ], 200),
+    ]);
+
+    $this->artisan('babel:verifier-pairs')->assertSuccessful();
+    expect($pair->fresh()->echecs_consecutifs)->toBe(1);
+
+    InterrogerPairRechercheJob::dispatchSync($uuid, $pair->id, 'bonjour', 'exact');
+
+    $etat = Cache::get("recherche_reseau:{$uuid}");
+    expect($etat['resultats'][0]['statut'])->toBe('sans_reponse')
+        ->and($pair->fresh()->echecs_consecutifs)->toBe(2);
+});

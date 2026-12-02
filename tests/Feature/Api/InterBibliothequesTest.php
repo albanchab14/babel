@@ -110,3 +110,58 @@ test('GET /api/v1/app/bibliotheques/{id}/collections/{cid} and pages-populaires 
         ->assertJsonCount(1, 'elements')
         ->assertJsonPath('elements.0.adresse', '0-w1-s1-v1:1');
 });
+
+test('out-of-contract peer responses return 502 ERR_PEER_UNREACHABLE and increment echecs_consecutifs', function () {
+    $pair = Bibliotheque::factory()->create([
+        'identifiant' => 'voisine-ko',
+        'url_actuelle' => 'http://voisine-ko.test',
+        'etat' => 'en_ligne',
+        'echecs_consecutifs' => 0,
+    ]);
+
+    Http::fake([
+        'http://voisine-ko.test/api/v1/pages/*' => Http::response([
+            'bibliotheque' => 'voisine-ko',
+            'adresse' => '0-w1-s1-v1:1',
+            'texte' => 'texte beaucoup trop court',
+        ], 200),
+        'http://voisine-ko.test/api/v1/collections?*' => Http::response([
+            'lot' => 'un',
+            'elements' => [],
+        ], 200),
+        'http://voisine-ko.test/api/v1/collections/5' => Http::response([
+            'id' => '5',
+            'nom' => 'Col',
+            'description' => '',
+            'nombre_pages' => 1,
+            'maj_le' => '2026-12-01T10:00:00+01:00',
+            'pages' => [
+                ['position' => 1, 'bibliotheque' => 'voisine-ko', 'adresse' => 'ADRESSE_INVALIDE'],
+            ],
+        ], 200),
+        'http://voisine-ko.test/api/v1/pages-populaires*' => Http::response([
+            'elements' => [
+                ['bibliotheque' => 'voisine-ko', 'adresse' => '0-w1-s1-v1:1', 'score' => 'pas-un-entier'],
+            ],
+        ], 200),
+    ]);
+
+    $this->getJson('/api/v1/app/pages/0-w1-s1-v1:1?bibliotheque=voisine-ko')
+        ->assertStatus(502)
+        ->assertJsonPath('erreurs.0.code', 'ERR_PEER_UNREACHABLE');
+
+    $this->getJson('/api/v1/app/bibliotheques/voisine-ko/collections')
+        ->assertStatus(502)
+        ->assertJsonPath('erreurs.0.code', 'ERR_PEER_UNREACHABLE');
+
+    $this->getJson('/api/v1/app/bibliotheques/voisine-ko/collections/5')
+        ->assertStatus(502)
+        ->assertJsonPath('erreurs.0.code', 'ERR_PEER_UNREACHABLE');
+
+    $this->getJson('/api/v1/app/bibliotheques/voisine-ko/pages-populaires')
+        ->assertStatus(502)
+        ->assertJsonPath('erreurs.0.code', 'ERR_PEER_UNREACHABLE');
+
+    expect($pair->fresh()->echecs_consecutifs)->toBe(4)
+        ->and($pair->fresh()->etat)->toBe('hors_ligne');
+});
