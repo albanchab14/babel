@@ -12,6 +12,7 @@ use App\Http\Resources\CollectionDetailResource;
 use App\Http\Resources\CollectionResumeResource;
 use App\Models\Collection;
 use App\Services\Babel\CollectionService;
+use App\Services\Babel\VerificateurTexteBanniService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,8 +72,12 @@ class CollectionController extends Controller
         return response()->json((new CollectionDetailResource($collection))->resolve($request));
     }
 
-    public function update(UpdateCollectionRequest $request, string $id): JsonResponse
-    {
+    public function update(
+        UpdateCollectionRequest $request,
+        string $id,
+        Moteur $moteur,
+        VerificateurTexteBanniService $verificateurBanni,
+    ): JsonResponse {
         $collection = $this->trouver($request, $id);
         if (! $collection) {
             return $this->introuvable('id');
@@ -92,6 +97,8 @@ class CollectionController extends Controller
             ], 422);
         }
 
+        $etaitPublique = $collection->est_publique;
+
         if (array_key_exists('nom', $valide)) {
             $collection->nom = $valide['nom'];
         }
@@ -103,6 +110,11 @@ class CollectionController extends Controller
         }
 
         $collection->save();
+
+        if (! $etaitPublique && $collection->est_publique) {
+            $verificateurBanni->verifierCollection($collection, $moteur);
+        }
+
         $collection->load(['pages.adresse.bibliotheque', 'pages.adresse.texteBanni']);
 
         return response()->json((new CollectionDetailResource($collection))->resolve($request));

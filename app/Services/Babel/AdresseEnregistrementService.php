@@ -4,7 +4,6 @@ namespace App\Services\Babel;
 
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
-use App\Models\TexteBanni;
 use Babel\Moteur\Erreur\CodeErreur;
 use Babel\Moteur\Erreur\Erreur;
 use Babel\Moteur\Moteur;
@@ -14,6 +13,7 @@ class AdresseEnregistrementService
     public function __construct(
         private readonly ValidateurAdresse $validateur,
         private readonly BibliothequeLocaleService $bibliotheques,
+        private readonly VerificateurTexteBanniService $verificateurBanni,
     ) {}
 
     /**
@@ -111,7 +111,7 @@ class AdresseEnregistrementService
             ],
         );
 
-        $this->verifierTexteBanni($adresseModel, $bib, $adresseBrute, $moteur);
+        $this->verificateurBanni->verifierAdresse($adresseModel, $moteur);
 
         return [
             'ok' => true,
@@ -119,26 +119,5 @@ class AdresseEnregistrementService
             'bibliotheque' => $bib,
             'niveau' => $niveau,
         ];
-    }
-
-    public function verifierTexteBanni(Adresse $adresseModel, Bibliotheque $bib, string $adresseBrute, Moteur $moteur): void
-    {
-        if (! $bib->est_locale || $adresseModel->page === null || $adresseModel->texte_banni_id !== null) {
-            return;
-        }
-
-        $bannis = TexteBanni::where('statut', 'applique')->get(['id', 'texte']);
-        if ($bannis->isEmpty()) {
-            return;
-        }
-
-        $textePage = $moteur->lire($adresseBrute);
-        foreach ($bannis as $banni) {
-            if (str_contains($textePage, $banni->texte)) {
-                $adresseModel->forceFill(['texte_banni_id' => $banni->id])->save();
-
-                return;
-            }
-        }
     }
 }

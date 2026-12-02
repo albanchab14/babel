@@ -9,6 +9,7 @@ use App\Http\Requests\PaginationRequest;
 use App\Http\Resources\AnnotationResource;
 use App\Models\Annotation;
 use App\Services\Babel\AdresseEnregistrementService;
+use App\Services\Babel\VerificateurTexteBanniService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,8 +69,12 @@ class AnnotationController extends Controller
         return response()->json((new AnnotationResource($annotation))->resolve($request), 201);
     }
 
-    public function update(UpdateAnnotationRequest $request, string $id): JsonResponse
-    {
+    public function update(
+        UpdateAnnotationRequest $request,
+        string $id,
+        Moteur $moteur,
+        VerificateurTexteBanniService $verificateurBanni,
+    ): JsonResponse {
         $annotation = Annotation::query()
             ->with(['adresse.bibliotheque', 'adresse.texteBanni', 'utilisateur'])
             ->find($id);
@@ -90,6 +95,8 @@ class AnnotationController extends Controller
             ], 422);
         }
 
+        $etaitPublique = $annotation->est_publique;
+
         if (array_key_exists('contenu', $valide)) {
             $annotation->contenu = $valide['contenu'];
         }
@@ -98,6 +105,11 @@ class AnnotationController extends Controller
         }
 
         $annotation->save();
+
+        if (! $etaitPublique && $annotation->est_publique) {
+            $verificateurBanni->verifierAdresse($annotation->adresse, $moteur);
+            $annotation->adresse->load('texteBanni');
+        }
 
         return response()->json((new AnnotationResource($annotation))->resolve($request));
     }

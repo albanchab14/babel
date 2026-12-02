@@ -16,6 +16,7 @@ class ModerationService
     public function __construct(
         private readonly NormaliseurTexte $normaliseur,
         private readonly BibliothequeLocaleService $bibliotheques,
+        private readonly VerificateurTexteBanniService $verificateurBanni,
     ) {}
 
     public function suspendreUtilisateur(User $user): void
@@ -126,17 +127,9 @@ class ModerationService
         }
 
         foreach ($adressesLiberees as $adr) {
-            if (! $adr->bibliotheque->est_locale || $adr->page === null) {
-                continue;
-            }
-
-            $textePage = $moteur->lire($adr->formater());
-            foreach ($autresBannis as $autre) {
-                if (str_contains($textePage, $autre->texte)) {
-                    $adr->forceFill(['texte_banni_id' => $autre->id])->save();
-                    break;
-                }
-            }
+            $adr->setRelation('texteBanni', null);
+            $adr->texte_banni_id = null;
+            $this->verificateurBanni->verifierAdresse($adr, $moteur);
         }
     }
 
@@ -154,7 +147,7 @@ class ModerationService
                 ->update(['texte_banni_id' => $banni->id]);
         }
 
-        // 2. Balaye les adresses locales déjà publiées (annotations publiques, collections publiques, liens courts)
+        // 2. Balaye les adresses déjà publiées (annotations publiques, collections publiques, liens courts)
         $idsPublies = collect()
             ->merge(Annotation::where('est_publique', true)->pluck('adresse_id'))
             ->merge(
@@ -171,16 +164,12 @@ class ModerationService
 
         $adresses = Adresse::query()
             ->whereIn('id', $idsPublies)
-            ->where('bibliotheque_id', $locale->id)
-            ->whereNotNull('page')
             ->whereNull('texte_banni_id')
+            ->with('bibliotheque')
             ->get();
 
         foreach ($adresses as $adr) {
-            $textePage = $moteur->lire($adr->formater());
-            if (str_contains($textePage, $banni->texte)) {
-                $adr->forceFill(['texte_banni_id' => $banni->id])->save();
-            }
+            $this->verificateurBanni->verifierAdresse($adr, $moteur);
         }
     }
 
