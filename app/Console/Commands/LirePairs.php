@@ -29,7 +29,7 @@ class LirePairs extends Command
         }
 
         $this->info(sprintf(
-            "Lecture des pairs réussie : %d pair(s) synchronisé(s) (clés changées : %d).",
+            'Lecture des pairs réussie : %d pair(s) synchronisé(s) (clés changées : %d).',
             $bilan['pairs'],
             $bilan['cles_changees'],
         ));

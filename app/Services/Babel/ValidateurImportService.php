@@ -75,6 +75,7 @@ class ValidateurImportService
         foreach ($data['marque_pages'] as $i => $mp) {
             if (! is_array($mp)) {
                 $ajouter("marque_pages[{$i}]", 'Entrée invalide.');
+
                 continue;
             }
             if (! is_string($mp['bibliotheque'] ?? null) || preg_match('/\A[a-z0-9][a-z0-9-]{1,31}\z/', $mp['bibliotheque']) !== 1) {
@@ -106,6 +107,7 @@ class ValidateurImportService
         foreach ($data['collections'] as $i => $col) {
             if (! is_array($col)) {
                 $ajouter("collections[{$i}]", 'Entrée invalide.');
+
                 continue;
             }
             if (! is_string($col['nom'] ?? null) || $col['nom'] === '') {
@@ -113,12 +115,14 @@ class ValidateurImportService
             }
             if (! is_array($col['pages'] ?? null)) {
                 $ajouter("collections[{$i}].pages", 'Les pages doivent être un tableau.');
+
                 continue;
             }
 
             foreach ($col['pages'] as $j => $page) {
                 if (! is_array($page)) {
                     $ajouter("collections[{$i}].pages[{$j}]", 'Entrée invalide.');
+
                     continue;
                 }
                 if (! is_int($page['position'] ?? null) || $page['position'] < 1) {
@@ -154,6 +158,7 @@ class ValidateurImportService
         foreach ($data['annotations'] as $i => $ann) {
             if (! is_array($ann)) {
                 $ajouter("annotations[{$i}]", 'Entrée invalide.');
+
                 continue;
             }
             if (! is_string($ann['bibliotheque'] ?? null) || preg_match('/\A[a-z0-9][a-z0-9-]{1,31}\z/', $ann['bibliotheque']) !== 1) {

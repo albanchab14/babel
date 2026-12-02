@@ -18,7 +18,7 @@ class LienCourtService
     /**
      * @param  array<string, mixed>  $valide
      * @return array{ok: true, lien: LienCourt}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                          | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function creer(?User $user, array $valide, Moteur $moteur): array
     {
@@ -114,7 +114,7 @@ class LienCourtService
 
     /**
      * @return array{ok: true, payload: array<string, mixed>}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                                        | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function ouvrir(string $slug): array
     {

@@ -9,7 +9,6 @@ use App\Models\MarquePage;
 use App\Models\TexteBanni;
 use App\Models\User;
 use App\Models\Vote;
-use Babel\Moteur\Erreur\CleInvalide;
 use Babel\Moteur\Moteur;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;

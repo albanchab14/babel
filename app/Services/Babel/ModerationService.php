@@ -4,6 +4,7 @@ namespace App\Services\Babel;
 
 use App\Models\Adresse;
 use App\Models\Annotation;
+use App\Models\Collection;
 use App\Models\CollectionPage;
 use App\Models\LienCourt;
 use App\Models\Signalement;
@@ -173,7 +174,7 @@ class ModerationService
         }
     }
 
-    private function cibleSignalement(Signalement $signalement): Annotation|\App\Models\Collection|LienCourt|null
+    private function cibleSignalement(Signalement $signalement): Annotation|Collection|LienCourt|null
     {
         if ($signalement->annotation_id !== null) {
             return $signalement->annotation;

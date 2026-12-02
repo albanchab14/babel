@@ -19,7 +19,7 @@ class RechercheService
      * Exécute F3 + F2 et retourne soit le résultat, soit une liste d'erreurs HTTP 422.
      *
      * @return array{ok: true, resultat: array{bibliotheque: string, texte_normalise: string, mode: string, adresse: string}}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                                                                                                        | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function chercher(mixed $texte, mixed $mode, Moteur $moteur): array
     {

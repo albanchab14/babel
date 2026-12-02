@@ -13,7 +13,7 @@ class ResultatPairRecu implements ShouldBroadcastNow
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     /**
-     * @param array{bibliotheque: string, statut: string, adresse: string|null, texte_normalise: string|null, recu_le: string} $resultat
+     * @param  array{bibliotheque: string, statut: string, adresse: string|null, texte_normalise: string|null, recu_le: string}  $resultat
      */
     public function __construct(
         public readonly string $identifiant,

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Bibliotheque;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;

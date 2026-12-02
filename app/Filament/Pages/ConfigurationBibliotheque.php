@@ -44,8 +44,8 @@ class ConfigurationBibliotheque extends Page
             'description' => $locale->description ?? '',
             'application_web' => $locale->url_actuelle,
             'inscriptions_ouvertes' => Reglage::find('inscriptions_ouvertes')?->valeur !== '0',
-            'api_rate_limit' => (int) (Reglage::find('api_rate_limit')?->valeur ?? 60),
-            'duree_lien_visiteur_jours' => (int) (Reglage::find('duree_lien_visiteur_jours')?->valeur ?? config('babel.duree_lien_visiteur_jours', 30)),
+            'api_rate_limit' => (int) (Reglage::find('api_rate_limit')->valeur ?? 60),
+            'duree_lien_visiteur_jours' => (int) (Reglage::find('duree_lien_visiteur_jours')->valeur ?? config('babel.duree_lien_visiteur_jours', 30)),
         ]);
     }
 

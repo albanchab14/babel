@@ -73,7 +73,7 @@ class ImportCompteService
                 $pages = $colData['pages'] ?? [];
                 usort($pages, fn (array $a, array $b) => $a['position'] <=> $b['position']);
 
-                foreach (array_values($pages) as $index => $pageData) {
+                foreach ($pages as $index => $pageData) {
                     $adr = $this->resoudreAdresse($pageData['bibliotheque'], $pageData['adresse'], $locale, $adressesAConvertirIds);
                     CollectionPage::create([
                         'collection_id' => $collection->id,

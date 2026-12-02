@@ -95,7 +95,7 @@ class AnnotationController extends Controller
             ], 422);
         }
 
-        $etaitPublique = $annotation->est_publique;
+        $devientPublique = ! $annotation->est_publique && ! empty($valide['est_publique']);
 
         if (array_key_exists('contenu', $valide)) {
             $annotation->contenu = $valide['contenu'];
@@ -106,7 +106,7 @@ class AnnotationController extends Controller
 
         $annotation->save();
 
-        if (! $etaitPublique && $annotation->est_publique) {
+        if ($devientPublique) {
             $verificateurBanni->verifierAdresse($annotation->adresse, $moteur);
             $annotation->adresse->load('texteBanni');
         }

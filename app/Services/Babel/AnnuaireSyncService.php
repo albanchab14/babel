@@ -210,13 +210,13 @@ class AnnuaireSyncService
                     $dernierContactLe = $derniereAnnonceLe ?? now();
                 } else {
                     $etat = 'hors_ligne';
-                    $echecsConsecutifs = $existant?->echecs_consecutifs ?? 0;
-                    $dernierContactLe = $existant?->dernier_contact_le ?? $derniereAnnonceLe;
+                    $echecsConsecutifs = $existant->echecs_consecutifs ?? 0;
+                    $dernierContactLe = $existant->dernier_contact_le ?? $derniereAnnonceLe;
                 }
             } else {
-                $etat = $existant?->etat ?? 'inconnu';
-                $echecsConsecutifs = $existant?->echecs_consecutifs ?? 0;
-                $dernierContactLe = $existant?->dernier_contact_le ?? $derniereAnnonceLe;
+                $etat = $existant->etat ?? 'inconnu';
+                $echecsConsecutifs = $existant->echecs_consecutifs ?? 0;
+                $dernierContactLe = $existant->dernier_contact_le ?? $derniereAnnonceLe;
             }
 
             $attributs = [

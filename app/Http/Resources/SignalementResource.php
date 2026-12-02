@@ -21,7 +21,7 @@ class SignalementResource extends JsonResource
         } elseif ($this->collection_id !== null) {
             $cible = ['type' => 'collection', 'id' => (string) $this->collection_id];
         } else {
-            $cible = ['type' => 'lien_court', 'id' => $this->lienCourt?->slug ?? (string) $this->lien_court_id];
+            $cible = ['type' => 'lien_court', 'id' => $this->lienCourt->slug ?? (string) $this->lien_court_id];
         }
 
         return [

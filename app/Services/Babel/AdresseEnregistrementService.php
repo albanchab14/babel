@@ -47,7 +47,7 @@ class AdresseEnregistrementService
      * Valide une adresse (F5) et l'enregistre en base en vérifiant les textes bannis appliqués.
      *
      * @return array{ok: true, adresse: Adresse, bibliotheque: Bibliotheque, niveau: 'page'|'livre'}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                                                                               | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function validerEtEnregistrer(
         string $adresseBrute,

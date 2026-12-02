@@ -7,6 +7,7 @@ use App\Models\Adresse;
 use App\Models\Annotation;
 use App\Models\Bibliotheque;
 use App\Models\Recherche;
+use App\Models\User;
 use App\Services\Babel\ActiviteService;
 use App\Services\Babel\BibliothequeLocaleService;
 use App\Services\Babel\ClientPairService;
@@ -101,7 +102,8 @@ class AppPageController extends Controller
 
         $activite->enregistrerPageLue();
 
-        $user = auth('sanctum')->user();
+        $auth = auth('sanctum')->user();
+        $user = $auth instanceof User ? $auth : null;
         $adresseLivre = substr($adresse, 0, (int) strrpos($adresse, ':'));
         $adresseModel = Adresse::query()
             ->where('bibliotheque_id', $bibCible->id)
@@ -193,9 +195,10 @@ class AppPageController extends Controller
 
         $resultat = $reponse['resultat'];
 
-        if ($user = auth('sanctum')->user()) {
+        $auth = auth('sanctum')->user();
+        if ($auth instanceof User) {
             Recherche::create([
-                'utilisateur_id' => $user->id,
+                'utilisateur_id' => $auth->id,
                 'texte' => $resultat['texte_normalise'],
                 'mode' => $resultat['mode'],
                 'portee' => 'locale',

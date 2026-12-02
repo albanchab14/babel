@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\InterrogerPairRechercheJob;
 use App\Models\Bibliotheque;
 use App\Models\Recherche;
+use App\Models\User;
 use App\Services\Babel\RechercheService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
@@ -52,9 +53,10 @@ class RechercheReseauController extends Controller
 
         $resultatLocal = $reponse['resultat'];
 
-        if ($user = auth('sanctum')->user()) {
+        $auth = auth('sanctum')->user();
+        if ($auth instanceof User) {
             Recherche::create([
-                'utilisateur_id' => $user->id,
+                'utilisateur_id' => $auth->id,
                 'texte' => $resultatLocal['texte_normalise'],
                 'mode' => $resultatLocal['mode'],
                 'portee' => 'reseau',

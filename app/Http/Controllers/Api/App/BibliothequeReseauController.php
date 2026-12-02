@@ -171,7 +171,7 @@ class BibliothequeReseauController extends Controller
     }
 
     /**
-     * @param array{statut: int, erreurs: list<array<string, mixed>>, retry_after?: int} $res
+     * @param  array{statut: int, erreurs: list<array<string, mixed>>, retry_after?: int}  $res
      */
     private function reponseErreurPair(array $res): JsonResponse
     {

@@ -32,7 +32,7 @@ class TopLiensCourtsWidget extends TableWidget
                             return $record->adresse->bibliotheque->identifiant.' : '.$record->adresse->formater();
                         }
 
-                        return 'Collection : '.($record->collection?->nom ?? $record->collection_id);
+                        return 'Collection : '.($record->collection->nom ?? $record->collection_id);
                     }),
                 TextColumn::make('visites')
                     ->label('Visites')

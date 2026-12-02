@@ -84,7 +84,8 @@ class ValidateurAdresse
     }
 
     /**
-     * @param list<Erreur> $erreurs
+     * @param  list<Erreur>  $erreurs
+     *
      * @param-out list<Erreur> $erreurs
      */
     private function validerChamp(string $nom, ?string $valeur, int $maximum, array &$erreurs): ?int
@@ -105,7 +106,7 @@ class ValidateurAdresse
     }
 
     /**
-     * @param non-empty-list<Erreur> $erreurs
+     * @param  non-empty-list<Erreur>  $erreurs
      * @return array{
      *     valide: false,
      *     niveau: null,

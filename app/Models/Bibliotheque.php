@@ -6,7 +6,13 @@ use Database\Factories\BibliothequeFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $dernier_contact_le
+ * @property Carbon|null $vue_annuaire_le
+ * @property Carbon|null $cle_changee_le
+ */
 class Bibliotheque extends Model
 {
     /** @use HasFactory<BibliothequeFactory> */

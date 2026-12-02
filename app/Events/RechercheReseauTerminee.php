@@ -13,7 +13,7 @@ class RechercheReseauTerminee implements ShouldBroadcastNow
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     /**
-     * @param list<string> $absents
+     * @param  list<string>  $absents
      */
     public function __construct(
         public readonly string $identifiant,

@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property-read int|null $nombre_pages
+ * @property-read int|null $pages_count
+ */
 class Collection extends Model
 {
     /** @use HasFactory<CollectionFactory> */

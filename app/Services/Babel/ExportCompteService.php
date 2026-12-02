@@ -105,6 +105,7 @@ class ExportCompteService
             ->with('adresse.bibliotheque')
             ->orderBy('id')
             ->get()
+            ->toBase()
             ->map(function (LienCourt $l) use ($indexCollections): array {
                 if ($l->adresse_id !== null && $l->adresse !== null) {
                     $cible = [

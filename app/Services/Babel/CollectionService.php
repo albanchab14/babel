@@ -15,7 +15,7 @@ class CollectionService
 
     /**
      * @return array{ok: true, collection: Collection}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                                 | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function ajouterPage(
         Collection $collection,
@@ -76,7 +76,7 @@ class CollectionService
     /**
      * @param  list<array{adresse: string, bibliotheque?: string|null}>  $pages
      * @return array{ok: true, collection: Collection}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
+     *                                                 | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>}
      */
     public function reordonnerPages(Collection $collection, array $pages, Moteur $moteur): array
     {

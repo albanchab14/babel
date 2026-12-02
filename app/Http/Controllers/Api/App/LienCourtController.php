@@ -7,6 +7,7 @@ use App\Http\Requests\App\StoreLienCourtRequest;
 use App\Http\Requests\PaginationRequest;
 use App\Http\Resources\LienCourtResource;
 use App\Models\LienCourt;
+use App\Models\User;
 use App\Services\Babel\LienCourtService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,9 @@ class LienCourtController extends Controller
         Moteur $moteur,
         LienCourtService $service,
     ): JsonResponse {
-        $res = $service->creer(auth('sanctum')->user(), $request->validated(), $moteur);
+        $auth = auth('sanctum')->user();
+        $user = $auth instanceof User ? $auth : null;
+        $res = $service->creer($user, $request->validated(), $moteur);
         if (! $res['ok']) {
             return response()->json(['erreurs' => $res['erreurs']], $res['statut']);
         }

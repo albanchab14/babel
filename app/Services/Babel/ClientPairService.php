@@ -33,7 +33,7 @@ class ClientPairService
 
     /**
      * @return array{ok: true, texte: string}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
+     *                                        | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
      */
     public function lirePage(Bibliotheque $pair, string $adresse): array
     {
@@ -82,9 +82,9 @@ class ClientPairService
     }
 
     /**
-     * @param list<string> $adresses
+     * @param  list<string>  $adresses
      * @return array{ok: true, textes: array<string, string|null>}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
+     *                                                             | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
      */
     public function lectures(Bibliotheque $pair, array $adresses): array
     {
@@ -125,7 +125,7 @@ class ClientPairService
     /**
      * @param  callable(mixed): bool|null  $validateurContrat
      * @return array{ok: true, data: array<string, mixed>}
-     *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
+     *                                                     | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
      */
     public function getJsonContrat(
         Bibliotheque $pair,

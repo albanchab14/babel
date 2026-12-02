@@ -75,6 +75,7 @@ class ReseauSyncService
                 if ($pair->fresh()->etat === 'hors_ligne') {
                     $horsLigne++;
                 }
+
                 continue;
             }
 
@@ -88,6 +89,7 @@ class ReseauSyncService
                 if ($pair->fresh()->etat === 'hors_ligne') {
                     $horsLigne++;
                 }
+
                 continue;
             }
 
@@ -144,6 +146,7 @@ class ReseauSyncService
                     ->get($url);
             } catch (\Throwable) {
                 $this->clientPair->enregistrerEchec($pair);
+
                 continue;
             }
 
@@ -154,6 +157,7 @@ class ReseauSyncService
             $data = $response->json();
             if (! $response->successful() || ! $this->validateurReponse->validerTextesBannis($data)) {
                 $this->clientPair->enregistrerEchec($pair);
+
                 continue;
             }
 

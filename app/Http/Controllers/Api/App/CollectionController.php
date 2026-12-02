@@ -97,7 +97,7 @@ class CollectionController extends Controller
             ], 422);
         }
 
-        $etaitPublique = $collection->est_publique;
+        $devientPublique = ! $collection->est_publique && ! empty($valide['est_publique']);
 
         if (array_key_exists('nom', $valide)) {
             $collection->nom = $valide['nom'];
@@ -111,7 +111,7 @@ class CollectionController extends Controller
 
         $collection->save();
 
-        if (! $etaitPublique && $collection->est_publique) {
+        if ($devientPublique) {
             $verificateurBanni->verifierCollection($collection, $moteur);
         }
 

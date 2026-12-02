@@ -9,7 +9,6 @@ use App\Models\Adresse;
 use App\Models\Annotation;
 use App\Models\Bibliotheque;
 use App\Models\Signalement;
-use App\Models\TexteBanni;
 use App\Models\User;
 use App\Services\Babel\ModerationService;
 use Babel\Moteur\Moteur;

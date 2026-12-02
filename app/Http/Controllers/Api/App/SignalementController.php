@@ -10,6 +10,7 @@ use App\Models\Annotation;
 use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Models\Signalement;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 
 class SignalementController extends Controller
@@ -18,7 +19,8 @@ class SignalementController extends Controller
     {
         $valide = $request->validated();
 
-        $user = auth('sanctum')->user();
+        $auth = auth('sanctum')->user();
+        $user = $auth instanceof User ? $auth : null;
         $type = $valide['cible']['type'];
         $idCible = $valide['cible']['id'];
 

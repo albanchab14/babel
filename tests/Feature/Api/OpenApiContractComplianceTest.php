@@ -1,10 +1,8 @@
 <?php
 
-use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\LienCourt;
 use App\Models\TexteBanni;
-use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
