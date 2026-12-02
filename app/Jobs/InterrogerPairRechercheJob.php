@@ -6,7 +6,7 @@ use App\Events\RechercheReseauTerminee;
 use App\Events\ResultatPairRecu;
 use App\Models\Bibliotheque;
 use App\Services\Babel\ClientPairService;
-use App\Services\Babel\ValidateurAdresse;
+use App\Services\Babel\ValidateurReponsePair;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -23,14 +23,14 @@ class InterrogerPairRechercheJob implements ShouldQueue
         public readonly string $mode,
     ) {}
 
-    public function handle(ClientPairService $clientPair, ValidateurAdresse $validateur): void
+    public function handle(ClientPairService $clientPair, ValidateurReponsePair $validateurReponse): void
     {
         $pair = Bibliotheque::find($this->bibliothequeId);
         if (! $pair) {
             return;
         }
 
-        $resultat = $this->interroger($pair, $clientPair, $validateur);
+        $resultat = $this->interroger($pair, $clientPair, $validateurReponse);
         $cleCache = "recherche_reseau:{$this->rechercheIdentifiant}";
 
         $etat = Cache::get($cleCache);
@@ -76,7 +76,7 @@ class InterrogerPairRechercheJob implements ShouldQueue
     private function interroger(
         Bibliotheque $pair,
         ClientPairService $clientPair,
-        ValidateurAdresse $validateur,
+        ValidateurReponsePair $validateurReponse,
     ): array {
         $url = rtrim($pair->url_actuelle, '/').'/api/v1/recherches';
 
@@ -107,11 +107,9 @@ class InterrogerPairRechercheJob implements ShouldQueue
             ];
         }
 
-        $adresse = $response->json('adresse');
-        $texteNormalise = $response->json('texte_normalise');
-        $valide = is_string($adresse) && $validateur->valider($adresse)['valide'];
+        $data = $response->json();
 
-        if (! $response->successful() || ! $valide || ! is_string($texteNormalise)) {
+        if (! $response->successful() || ! $validateurReponse->validerRecherche($data)) {
             $clientPair->enregistrerEchec($pair);
 
             return [
@@ -128,8 +126,8 @@ class InterrogerPairRechercheJob implements ShouldQueue
         return [
             'bibliotheque' => $pair->identifiant,
             'statut' => 'trouve',
-            'adresse' => $adresse,
-            'texte_normalise' => $texteNormalise,
+            'adresse' => $data['adresse'],
+            'texte_normalise' => $data['texte_normalise'],
             'recu_le' => now()->toIso8601String(),
         ];
     }

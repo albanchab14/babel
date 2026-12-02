@@ -4,21 +4,24 @@ namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Api\Reseau\DecouverteController;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Requests\Reseau\PagesPopulairesRequest;
 use App\Models\Bibliotheque;
 use App\Services\Babel\BibliothequeLocaleService;
 use App\Services\Babel\ClientPairService;
+use App\Services\Babel\ValidateurReponsePair;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class BibliothequeReseauController extends Controller
 {
     public function collections(
-        Request $request,
+        PaginationRequest $request,
         string $identifiant,
         Moteur $moteur,
         BibliothequeLocaleService $bibliotheques,
         ClientPairService $clientPair,
+        ValidateurReponsePair $validateurReponse,
         DecouverteController $decouverte,
     ): JsonResponse {
         $locale = $bibliotheques->locale($moteur);
@@ -31,15 +34,15 @@ class BibliothequeReseauController extends Controller
             return $this->bibliothequeInconnue();
         }
 
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $res = $clientPair->getJsonContrat($pair, '/collections', [
-            'lot' => (int) ($valide['lot'] ?? 1),
-            'taille' => (int) ($valide['taille'] ?? 20),
-        ]);
+        $res = $clientPair->getJsonContrat(
+            $pair,
+            '/collections',
+            [
+                'lot' => $request->lot(),
+                'taille' => $request->taille(),
+            ],
+            fn (mixed $data): bool => $validateurReponse->validerListeCollections($data),
+        );
 
         if (! $res['ok']) {
             return $this->reponseErreurPair($res);
@@ -54,6 +57,7 @@ class BibliothequeReseauController extends Controller
         Moteur $moteur,
         BibliothequeLocaleService $bibliotheques,
         ClientPairService $clientPair,
+        ValidateurReponsePair $validateurReponse,
         DecouverteController $decouverte,
     ): JsonResponse {
         $locale = $bibliotheques->locale($moteur);
@@ -66,7 +70,12 @@ class BibliothequeReseauController extends Controller
             return $this->bibliothequeInconnue();
         }
 
-        $res = $clientPair->getJsonContrat($pair, '/collections/'.rawurlencode($id));
+        $res = $clientPair->getJsonContrat(
+            $pair,
+            '/collections/'.rawurlencode($id),
+            [],
+            fn (mixed $data): bool => $validateurReponse->validerCollection($data),
+        );
         if (! $res['ok']) {
             return $this->reponseErreurPair($res);
         }
@@ -98,11 +107,12 @@ class BibliothequeReseauController extends Controller
     }
 
     public function pagesPopulaires(
-        Request $request,
+        PagesPopulairesRequest $request,
         string $identifiant,
         Moteur $moteur,
         BibliothequeLocaleService $bibliotheques,
         ClientPairService $clientPair,
+        ValidateurReponsePair $validateurReponse,
         DecouverteController $decouverte,
     ): JsonResponse {
         $locale = $bibliotheques->locale($moteur);
@@ -115,13 +125,12 @@ class BibliothequeReseauController extends Controller
             return $this->bibliothequeInconnue();
         }
 
-        $valide = $request->validate([
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $res = $clientPair->getJsonContrat($pair, '/pages-populaires', [
-            'taille' => (int) ($valide['taille'] ?? 20),
-        ]);
+        $res = $clientPair->getJsonContrat(
+            $pair,
+            '/pages-populaires',
+            ['taille' => $request->taille()],
+            fn (mixed $data): bool => $validateurReponse->validerPagesPopulaires($data),
+        );
 
         if (! $res['ok']) {
             return $this->reponseErreurPair($res);

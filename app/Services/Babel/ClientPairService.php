@@ -4,12 +4,15 @@ namespace App\Services\Babel;
 
 use App\Models\Bibliotheque;
 use App\Models\TexteBanni;
-use Babel\Moteur\Moteur;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 class ClientPairService
 {
+    public function __construct(
+        private readonly ValidateurReponsePair $validateurReponse,
+    ) {}
+
     public function enregistrerSucces(Bibliotheque $pair): void
     {
         $pair->forceFill([
@@ -66,14 +69,8 @@ class ClientPairService
             ];
         }
 
-        if (! $response->successful()) {
-            $this->enregistrerEchec($pair);
-
-            return $this->pairInjoignable();
-        }
-
-        $texte = $response->json('texte');
-        if (! $this->estTextePageValide($texte)) {
+        $data = $response->json();
+        if (! $response->successful() || ! $this->validateurReponse->validerPage($data)) {
             $this->enregistrerEchec($pair);
 
             return $this->pairInjoignable();
@@ -81,7 +78,7 @@ class ClientPairService
 
         $this->enregistrerSucces($pair);
 
-        return ['ok' => true, 'texte' => $texte];
+        return ['ok' => true, 'texte' => $data['texte']];
     }
 
     /**
@@ -107,8 +104,8 @@ class ClientPairService
                 return $this->pairOccupe($response);
             }
 
-            $elements = $response->json('elements');
-            if (! $response->successful() || ! is_array($elements)) {
+            $data = $response->json();
+            if (! $response->successful() || ! $this->validateurReponse->validerLectures($data, count($lot))) {
                 $this->enregistrerEchec($pair);
 
                 return $this->pairInjoignable();
@@ -116,11 +113,9 @@ class ClientPairService
 
             $this->enregistrerSucces($pair);
 
-            foreach ($elements as $el) {
-                if (is_array($el) && isset($el['adresse'])) {
-                    $t = $el['texte'] ?? null;
-                    $textes[$el['adresse']] = $this->estTextePageValide($t) ? $t : null;
-                }
+            foreach ($data['elements'] as $el) {
+                $t = $el['texte'] ?? null;
+                $textes[$el['adresse']] = $this->estTextePageValide($t) ? $t : null;
             }
         }
 
@@ -128,11 +123,16 @@ class ClientPairService
     }
 
     /**
+     * @param  callable(mixed): bool|null  $validateurContrat
      * @return array{ok: true, data: array<string, mixed>}
      *       | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}
      */
-    public function getJsonContrat(Bibliotheque $pair, string $chemin, array $query = []): array
-    {
+    public function getJsonContrat(
+        Bibliotheque $pair,
+        string $chemin,
+        array $query = [],
+        ?callable $validateurContrat = null,
+    ): array {
         $url = rtrim($pair->url_actuelle, '/').'/api/v1'.$chemin;
 
         try {
@@ -168,6 +168,12 @@ class ClientPairService
             return $this->pairInjoignable();
         }
 
+        if ($validateurContrat !== null && ! $validateurContrat($data)) {
+            $this->enregistrerEchec($pair);
+
+            return $this->pairInjoignable();
+        }
+
         $this->enregistrerSucces($pair);
 
         return ['ok' => true, 'data' => $data];
@@ -175,9 +181,7 @@ class ClientPairService
 
     public function estTextePageValide(mixed $texte): bool
     {
-        return is_string($texte)
-            && strlen($texte) === Moteur::LONGUEUR_PAGE
-            && preg_match('/\A['.preg_quote(Moteur::ALPHABET, '/').']{3200}\z/', $texte) === 1;
+        return $this->validateurReponse->estTextePageValide($texte);
     }
 
     public function contientTexteBanni(string $texte): bool

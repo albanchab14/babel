@@ -14,6 +14,7 @@ class ReseauSyncService
         private readonly ClientPairService $clientPair,
         private readonly NormaliseurTexte $normaliseur,
         private readonly BibliothequeLocaleService $bibliotheques,
+        private readonly ValidateurReponsePair $validateurReponse,
     ) {}
 
     /**
@@ -295,7 +296,7 @@ class ReseauSyncService
             }
 
             $data = $response->json();
-            if (! $response->successful() || ! is_array($data) || ! isset($data['empreinte_cle'], $data['nom'])) {
+            if (! $response->successful() || ! $this->validateurReponse->validerIdentite($data)) {
                 $this->clientPair->enregistrerEchec($pair);
                 if ($pair->fresh()->etat === 'hors_ligne') {
                     $horsLigne++;
@@ -363,12 +364,13 @@ class ReseauSyncService
                 continue;
             }
 
-            $elements = $response->json('elements');
-            if (! $response->successful() || ! is_array($elements)) {
+            $data = $response->json();
+            if (! $response->successful() || ! $this->validateurReponse->validerTextesBannis($data)) {
                 $this->clientPair->enregistrerEchec($pair);
                 continue;
             }
 
+            $elements = $data['elements'];
             $this->clientPair->enregistrerSucces($pair);
 
             foreach ($elements as $el) {
