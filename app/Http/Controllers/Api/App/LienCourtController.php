@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\StoreLienCourtRequest;
+use App\Http\Requests\PaginationRequest;
 use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Services\Babel\AdresseEnregistrementService;
@@ -12,26 +14,17 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class LienCourtController extends Controller
 {
     public function store(
-        Request $request,
+        StoreLienCourtRequest $request,
         Moteur $moteur,
         AdresseEnregistrementService $adresses,
     ): JsonResponse {
         $user = auth('sanctum')->user();
 
-        $valide = $request->validate([
-            'cible' => ['required', 'array'],
-            'cible.type' => ['required', 'string', Rule::in(['adresse', 'collection'])],
-            'cible.bibliotheque' => ['sometimes', 'nullable', 'string'],
-            'cible.adresse' => ['required_if:cible.type,adresse', 'string'],
-            'cible.id' => ['required_if:cible.type,collection', 'string'],
-            'passage' => ['sometimes', 'nullable', 'string', 'max:3200'],
-            'expire_le' => ['sometimes', 'nullable', 'date'],
-        ]);
+        $valide = $request->validated();
 
         $passage = $valide['passage'] ?? null;
         $dureeMax = (int) config('babel.duree_lien_visiteur_jours', 30);
@@ -207,15 +200,10 @@ class LienCourtController extends Controller
         ]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = LienCourt::query()
             ->where('utilisateur_id', $request->user()->id)

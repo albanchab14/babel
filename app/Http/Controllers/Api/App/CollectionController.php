@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\StoreCollectionRequest;
+use App\Http\Requests\App\UpdateCollectionRequest;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Resources\CollectionResumeResource;
 use App\Models\Collection;
 use App\Models\CollectionPage;
 use App\Services\Babel\AdresseEnregistrementService;
@@ -14,15 +18,10 @@ use Illuminate\Support\Facades\DB;
 
 class CollectionController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = Collection::query()
             ->where('utilisateur_id', $request->user()->id)
@@ -31,20 +30,9 @@ class CollectionController extends Controller
             ->orderByDesc('id');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (Collection $c): array => [
-                'id' => (string) $c->id,
-                'nom' => $c->nom,
-                'description' => $c->description ?? '',
-                'est_publique' => (bool) $c->est_publique,
-                'masquee' => $c->masque_le !== null,
-                'nombre_pages' => (int) $c->pages_count,
-                'cree_le' => $c->created_at->toIso8601String(),
-                'maj_le' => $c->updated_at->toIso8601String(),
-            ])
-            ->values();
+        $elements = CollectionResumeResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,
@@ -54,13 +42,9 @@ class CollectionController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(StoreCollectionRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'nom' => ['required', 'string', 'min:1', 'max:100'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'est_publique' => ['sometimes', 'boolean'],
-        ]);
+        $valide = $request->validated();
 
         $collection = Collection::create([
             'utilisateur_id' => $request->user()->id,
@@ -82,18 +66,14 @@ class CollectionController extends Controller
         return response()->json($this->formaterDetail($collection));
     }
 
-    public function update(Request $request, string $id): JsonResponse
+    public function update(UpdateCollectionRequest $request, string $id): JsonResponse
     {
         $collection = $this->trouver($request, $id);
         if (! $collection) {
             return $this->introuvable('id');
         }
 
-        $valide = $request->validate([
-            'nom' => ['sometimes', 'string', 'min:1', 'max:100'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'est_publique' => ['sometimes', 'boolean'],
-        ]);
+        $valide = $request->validated();
 
         if (! array_key_exists('nom', $valide)
             && ! array_key_exists('description', $valide)

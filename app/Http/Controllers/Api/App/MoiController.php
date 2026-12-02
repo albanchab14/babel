@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\DestroyMoiRequest;
+use App\Http\Requests\App\UpdateMoiRequest;
+use App\Http\Resources\UtilisateurResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,20 +16,15 @@ class MoiController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        return response()->json($this->formater($request->user()));
+        return response()->json((new UtilisateurResource($request->user()))->resolve($request));
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(UpdateMoiRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        $valide = $request->validate([
-            'pseudo' => ['sometimes', 'string', 'min:1', 'max:30'],
-            'email' => ['sometimes', 'string', 'email'],
-            'mot_de_passe' => ['sometimes', 'string', 'min:8'],
-            'mot_de_passe_actuel' => ['sometimes', 'string'],
-        ]);
+        $valide = $request->validated();
 
         if (! array_key_exists('pseudo', $valide)
             && ! array_key_exists('email', $valide)
@@ -96,17 +94,15 @@ class MoiController extends Controller
 
         $user->save();
 
-        return response()->json($this->formater($user));
+        return response()->json((new UtilisateurResource($user))->resolve($request));
     }
 
-    public function destroy(Request $request): JsonResponse|Response
+    public function destroy(DestroyMoiRequest $request): JsonResponse|Response
     {
         /** @var User $user */
         $user = $request->user();
 
-        $valide = $request->validate([
-            'mot_de_passe' => ['required', 'string'],
-        ]);
+        $valide = $request->validated();
 
         if (! Hash::check($valide['mot_de_passe'], $user->password)) {
             return response()->json([
@@ -122,19 +118,5 @@ class MoiController extends Controller
         $user->delete();
 
         return response()->noContent();
-    }
-
-    /**
-     * @return array{id: string, pseudo: string, email: string, role: string, cree_le: string}
-     */
-    private function formater(User $user): array
-    {
-        return [
-            'id' => (string) $user->id,
-            'pseudo' => $user->pseudo,
-            'email' => $user->email,
-            'role' => $user->role,
-            'cree_le' => $user->created_at->toIso8601String(),
-        ];
     }
 }

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\ConnexionRequest;
+use App\Http\Requests\App\InscriptionRequest;
+use App\Http\Resources\UtilisateurResource;
 use App\Models\Reglage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +15,7 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function inscription(Request $request): JsonResponse
+    public function inscription(InscriptionRequest $request): JsonResponse
     {
         if (Reglage::find('inscriptions_ouvertes')?->valeur === '0') {
             return response()->json([
@@ -24,11 +27,7 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $valide = $request->validate([
-            'pseudo' => ['required', 'string', 'min:1', 'max:30'],
-            'email' => ['required', 'string', 'email'],
-            'mot_de_passe' => ['required', 'string', 'min:8'],
-        ]);
+        $valide = $request->validated();
 
         if (User::where('email', $valide['email'])->exists()) {
             return response()->json([
@@ -62,16 +61,13 @@ class AuthController extends Controller
         return response()->json([
             'jeton' => $jeton,
             'type' => 'Bearer',
-            'utilisateur' => $this->formaterUtilisateur($user),
+            'utilisateur' => (new UtilisateurResource($user))->resolve($request),
         ], 201);
     }
 
-    public function connexion(Request $request): JsonResponse
+    public function connexion(ConnexionRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'email' => ['required', 'string'],
-            'mot_de_passe' => ['required', 'string'],
-        ]);
+        $valide = $request->validated();
 
         $user = User::firstWhere('email', $valide['email']);
 
@@ -102,7 +98,7 @@ class AuthController extends Controller
         return response()->json([
             'jeton' => $jeton,
             'type' => 'Bearer',
-            'utilisateur' => $this->formaterUtilisateur($user),
+            'utilisateur' => (new UtilisateurResource($user))->resolve($request),
         ]);
     }
 
@@ -111,19 +107,5 @@ class AuthController extends Controller
         $request->user()?->currentAccessToken()?->delete();
 
         return response()->noContent();
-    }
-
-    /**
-     * @return array{id: string, pseudo: string, email: string, role: string, cree_le: string}
-     */
-    private function formaterUtilisateur(User $user): array
-    {
-        return [
-            'id' => (string) $user->id,
-            'pseudo' => $user->pseudo,
-            'email' => $user->email,
-            'role' => $user->role,
-            'cree_le' => $user->created_at->toIso8601String(),
-        ];
     }
 }

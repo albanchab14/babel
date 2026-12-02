@@ -3,24 +3,24 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\UpsertVoteRequest;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Resources\VoteResource;
 use App\Models\Vote;
 use App\Services\Babel\AdresseEnregistrementService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class VoteController extends Controller
 {
     public function upsert(
-        Request $request,
+        UpsertVoteRequest $request,
         string $adresse,
         Moteur $moteur,
         AdresseEnregistrementService $adresses,
     ): JsonResponse {
-        $valide = $request->validate([
-            'valeur' => ['required', 'integer', Rule::in([1, -1])],
-        ]);
+        $valide = $request->validated();
 
         $bib = $request->query('bibliotheque');
         $res = $adresses->validerEtEnregistrer($adresse, is_string($bib) ? $bib : null, $moteur);
@@ -82,15 +82,10 @@ class VoteController extends Controller
         ]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = Vote::query()
             ->where('utilisateur_id', $request->user()->id)
@@ -98,16 +93,9 @@ class VoteController extends Controller
             ->orderByDesc('created_at');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (Vote $v): array => [
-                'bibliotheque' => $v->adresse->bibliotheque->identifiant,
-                'adresse' => $v->adresse->formater(),
-                'valeur' => (int) $v->valeur,
-                'cree_le' => $v->created_at->toIso8601String(),
-            ])
-            ->values();
+        $elements = VoteResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,

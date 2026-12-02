@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\StoreAnnotationRequest;
+use App\Http\Requests\App\UpdateAnnotationRequest;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Resources\AnnotationResource;
 use App\Models\Annotation;
 use App\Services\Babel\AdresseEnregistrementService;
 use Babel\Moteur\Moteur;
@@ -12,15 +16,10 @@ use Illuminate\Http\Response;
 
 class AnnotationController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = Annotation::query()
             ->where('utilisateur_id', $request->user()->id)
@@ -29,11 +28,9 @@ class AnnotationController extends Controller
             ->orderByDesc('id');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (Annotation $a): array => $this->formater($a, $request->user()->id))
-            ->values();
+        $elements = AnnotationResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,
@@ -44,16 +41,11 @@ class AnnotationController extends Controller
     }
 
     public function store(
-        Request $request,
+        StoreAnnotationRequest $request,
         Moteur $moteur,
         AdresseEnregistrementService $adresses,
     ): JsonResponse {
-        $valide = $request->validate([
-            'bibliotheque' => ['sometimes', 'nullable', 'string'],
-            'adresse' => ['required', 'string'],
-            'contenu' => ['required', 'string', 'min:1', 'max:2000'],
-            'est_publique' => ['required', 'boolean'],
-        ]);
+        $valide = $request->validated();
 
         $res = $adresses->validerEtEnregistrer(
             $valide['adresse'],
@@ -73,10 +65,10 @@ class AnnotationController extends Controller
 
         $annotation->load(['adresse.bibliotheque', 'adresse.texteBanni', 'utilisateur']);
 
-        return response()->json($this->formater($annotation, $request->user()->id), 201);
+        return response()->json((new AnnotationResource($annotation))->resolve($request), 201);
     }
 
-    public function update(Request $request, string $id): JsonResponse
+    public function update(UpdateAnnotationRequest $request, string $id): JsonResponse
     {
         $annotation = Annotation::query()
             ->whereKey($id)
@@ -88,10 +80,7 @@ class AnnotationController extends Controller
             return $this->introuvable();
         }
 
-        $valide = $request->validate([
-            'contenu' => ['sometimes', 'string', 'min:1', 'max:2000'],
-            'est_publique' => ['sometimes', 'boolean'],
-        ]);
+        $valide = $request->validated();
 
         if (! array_key_exists('contenu', $valide) && ! array_key_exists('est_publique', $valide)) {
             return response()->json([
@@ -112,7 +101,7 @@ class AnnotationController extends Controller
 
         $annotation->save();
 
-        return response()->json($this->formater($annotation, $request->user()->id));
+        return response()->json((new AnnotationResource($annotation))->resolve($request));
     }
 
     public function destroy(Request $request, string $id): JsonResponse|Response
@@ -129,30 +118,6 @@ class AnnotationController extends Controller
         $annotation->delete();
 
         return response()->noContent();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function formater(Annotation $a, int $userId): array
-    {
-        $pageBannie = $a->adresse->texteBanni?->statut === 'applique';
-
-        return [
-            'id' => (string) $a->id,
-            'bibliotheque' => $a->adresse->bibliotheque->identifiant,
-            'adresse' => $a->adresse->formater(),
-            'contenu' => $a->contenu,
-            'est_publique' => (bool) $a->est_publique,
-            'masquee' => $a->masque_le !== null || $pageBannie,
-            'a_convertir' => (bool) $a->adresse->a_convertir,
-            'auteur' => [
-                'pseudo' => $a->utilisateur->pseudo,
-            ],
-            'est_a_moi' => $a->utilisateur_id === $userId,
-            'cree_le' => $a->created_at->toIso8601String(),
-            'maj_le' => $a->updated_at->toIso8601String(),
-        ];
     }
 
     private function introuvable(): JsonResponse

@@ -3,22 +3,19 @@
 namespace App\Http\Controllers\Api\Reseau;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Requests\Reseau\PagesPopulairesRequest;
+use App\Http\Resources\CollectionPubliqueResource;
 use App\Models\Adresse;
 use App\Models\Collection;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class DecouverteController extends Controller
 {
-    public function collections(Request $request): JsonResponse
+    public function collections(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = Collection::query()
             ->where('est_publique', true)
@@ -33,17 +30,9 @@ class DecouverteController extends Controller
             ->orderByDesc('id');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (Collection $c): array => [
-                'id' => (string) $c->id,
-                'nom' => $c->nom,
-                'description' => $c->description ?? '',
-                'nombre_pages' => (int) $c->nombre_pages,
-                'maj_le' => $c->updated_at->toIso8601String(),
-            ])
-            ->values();
+        $elements = CollectionPubliqueResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,
@@ -91,13 +80,9 @@ class DecouverteController extends Controller
         ]);
     }
 
-    public function pagesPopulaires(Request $request): JsonResponse
+    public function pagesPopulaires(PagesPopulairesRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $taille = (int) ($valide['taille'] ?? 20);
+        $taille = $request->taille();
 
         $elements = Adresse::query()
             ->whereNotNull('page')

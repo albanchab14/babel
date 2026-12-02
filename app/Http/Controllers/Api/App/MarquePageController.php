@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\IndexMarquePageRequest;
+use App\Http\Requests\App\StoreMarquePageRequest;
+use App\Http\Requests\App\UpdateMarquePageRequest;
+use App\Http\Resources\MarquePageResource;
 use App\Models\Bibliotheque;
 use App\Models\MarquePage;
 use App\Services\Babel\AdresseEnregistrementService;
@@ -14,17 +18,12 @@ use Illuminate\Http\Response;
 
 class MarquePageController extends Controller
 {
-    public function index(Request $request, ValidateurAdresse $validateur): JsonResponse
+    public function index(IndexMarquePageRequest $request, ValidateurAdresse $validateur): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-            'bibliotheque' => ['sometimes', 'string'],
-            'livre' => ['sometimes', 'string'],
-        ]);
+        $valide = $request->validated();
 
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = MarquePage::query()
             ->where('utilisateur_id', $request->user()->id)
@@ -58,11 +57,9 @@ class MarquePageController extends Controller
         $requete->orderByDesc('created_at')->orderByDesc('id');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (MarquePage $mp): array => $this->formater($mp))
-            ->values();
+        $elements = MarquePageResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,
@@ -73,15 +70,11 @@ class MarquePageController extends Controller
     }
 
     public function store(
-        Request $request,
+        StoreMarquePageRequest $request,
         Moteur $moteur,
         AdresseEnregistrementService $adresses,
     ): JsonResponse {
-        $valide = $request->validate([
-            'bibliotheque' => ['sometimes', 'nullable', 'string'],
-            'adresse' => ['required', 'string'],
-            'titre' => ['sometimes', 'nullable', 'string', 'max:100'],
-        ]);
+        $valide = $request->validated();
 
         $res = $adresses->validerEtEnregistrer(
             $valide['adresse'],
@@ -116,10 +109,10 @@ class MarquePageController extends Controller
 
         $mp->load('adresse.bibliotheque');
 
-        return response()->json($this->formater($mp), 201);
+        return response()->json((new MarquePageResource($mp))->resolve($request), 201);
     }
 
-    public function update(Request $request, string $id): JsonResponse
+    public function update(UpdateMarquePageRequest $request, string $id): JsonResponse
     {
         $mp = MarquePage::query()
             ->whereKey($id)
@@ -131,13 +124,11 @@ class MarquePageController extends Controller
             return $this->introuvable();
         }
 
-        $valide = $request->validate([
-            'titre' => ['present', 'nullable', 'string', 'max:100'],
-        ]);
+        $valide = $request->validated();
 
         $mp->forceFill(['titre' => $valide['titre']])->save();
 
-        return response()->json($this->formater($mp));
+        return response()->json((new MarquePageResource($mp))->resolve($request));
     }
 
     public function destroy(Request $request, string $id): JsonResponse|Response
@@ -154,21 +145,6 @@ class MarquePageController extends Controller
         $mp->delete();
 
         return response()->noContent();
-    }
-
-    /**
-     * @return array{id: string, bibliotheque: string, adresse: string, titre: string|null, a_convertir: bool, cree_le: string}
-     */
-    private function formater(MarquePage $mp): array
-    {
-        return [
-            'id' => (string) $mp->id,
-            'bibliotheque' => $mp->adresse->bibliotheque->identifiant,
-            'adresse' => $mp->adresse->formater(),
-            'titre' => $mp->titre,
-            'a_convertir' => (bool) $mp->adresse->a_convertir,
-            'cree_le' => $mp->created_at->toIso8601String(),
-        ];
     }
 
     private function introuvable(): JsonResponse

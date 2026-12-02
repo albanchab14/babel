@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\BibliothequeResource;
 use App\Models\Bibliotheque;
 use App\Models\Reglage;
 use App\Services\Babel\BibliothequeLocaleService;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class InfosController extends Controller
 {
@@ -76,26 +78,17 @@ class InfosController extends Controller
         ];
     }
 
-    public function bibliotheques(Moteur $moteur, BibliothequeLocaleService $bibliotheques): JsonResponse
+    public function bibliotheques(Request $request, Moteur $moteur, BibliothequeLocaleService $bibliotheques): JsonResponse
     {
         // S'assure que la bibliothèque locale existe
         $bibliotheques->locale($moteur);
 
-        $elements = Bibliotheque::query()
-            ->orderByDesc('est_locale')
-            ->orderBy('nom')
-            ->get()
-            ->map(fn (Bibliotheque $b): array => [
-                'identifiant' => $b->identifiant,
-                'nom' => $b->nom,
-                'description' => $b->description ?? '',
-                'est_locale' => $b->est_locale,
-                'etat' => $b->etat,
-                'dernier_contact_le' => $b->dernier_contact_le?->toIso8601String(),
-                'cle_changee_le' => $b->cle_changee_le?->toIso8601String(),
-                'application_web' => $b->est_locale ? (config('app.frontend_url') ?: null) : null,
-            ])
-            ->values();
+        $elements = BibliothequeResource::collection(
+            Bibliotheque::query()
+                ->orderByDesc('est_locale')
+                ->orderBy('nom')
+                ->get(),
+        )->resolve($request);
 
         return response()->json(['elements' => $elements]);
     }

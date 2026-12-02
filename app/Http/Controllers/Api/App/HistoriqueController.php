@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PaginationRequest;
+use App\Http\Resources\RechercheResource;
 use App\Models\Recherche;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,15 +12,10 @@ use Illuminate\Http\Response;
 
 class HistoriqueController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(PaginationRequest $request): JsonResponse
     {
-        $valide = $request->validate([
-            'lot' => ['sometimes', 'integer', 'min:1'],
-            'taille' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $lot = (int) ($valide['lot'] ?? 1);
-        $taille = (int) ($valide['taille'] ?? 20);
+        $lot = $request->lot();
+        $taille = $request->taille();
 
         $requete = Recherche::query()
             ->where('utilisateur_id', $request->user()->id)
@@ -26,17 +23,9 @@ class HistoriqueController extends Controller
             ->orderByDesc('id');
 
         $total = $requete->count();
-        $elements = $requete
-            ->forPage($lot, $taille)
-            ->get()
-            ->map(fn (Recherche $r): array => [
-                'id' => (string) $r->id,
-                'texte' => $r->texte,
-                'mode' => $r->mode,
-                'portee' => $r->portee,
-                'cree_le' => $r->created_at->toIso8601String(),
-            ])
-            ->values();
+        $elements = RechercheResource::collection(
+            $requete->forPage($lot, $taille)->get(),
+        )->resolve($request);
 
         return response()->json([
             'lot' => $lot,

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api\Reseau;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reseau\LecturesRequest;
 use App\Services\Babel\ActiviteService;
 use App\Services\Babel\BibliothequeLocaleService;
 use Babel\Moteur\Erreur\CodeErreur;
 use Babel\Moteur\Erreur\ErreurMoteur;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class PageController extends Controller
 {
@@ -42,13 +42,11 @@ class PageController extends Controller
     }
 
     public function lectures(
-        Request $request,
+        LecturesRequest $request,
         Moteur $moteur,
         BibliothequeLocaleService $bibliotheques,
     ): JsonResponse {
-        $valide = $request->validate([
-            'adresses' => ['required', 'array', 'min:1', 'max:50'],
-        ]);
+        $valide = $request->validated();
 
         $locale = $bibliotheques->locale($moteur);
         $elements = [];
