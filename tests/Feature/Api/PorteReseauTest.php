@@ -276,3 +276,26 @@ test('rate limiter returns 429 with Retry-After and ERR_TOO_MANY_REQUESTS', func
         ->assertJsonPath('erreurs.0.code', 'ERR_TOO_MANY_REQUESTS')
         ->assertJsonPath('erreurs.0.champ', null);
 });
+
+test('untrusted client cannot spoof X-Forwarded-For to bypass rate limiter while local proxy https is trusted', function () {
+    for ($i = 0; $i < 60; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.5'])
+            ->withHeaders(['X-Forwarded-For' => "198.51.100.{$i}"])
+            ->getJson('/api/v1/identite')
+            ->assertOk();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.5'])
+        ->withHeaders(['X-Forwarded-For' => '198.51.100.250'])
+        ->getJson('/api/v1/identite')
+        ->assertStatus(429);
+
+    $requete = $this->withServerVariables([
+        'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_HOST' => 'babel.ngrok-free.dev',
+    ])->get('/');
+
+    $requete->assertOk();
+    expect(request()->isSecure())->toBeTrue();
+});
