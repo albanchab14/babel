@@ -58,7 +58,7 @@ class CollectionController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $collection = $this->trouver($request, $id);
+        $collection = $this->trouver($request, $id, 'view');
         if (! $collection) {
             return $this->introuvable('id');
         }
@@ -104,7 +104,7 @@ class CollectionController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse|Response
     {
-        $collection = $this->trouver($request, $id);
+        $collection = $this->trouver($request, $id, 'delete');
         if (! $collection) {
             return $this->introuvable('id');
         }
@@ -278,12 +278,14 @@ class CollectionController extends Controller
         return response()->json($this->formaterDetail($collection->fresh()));
     }
 
-    private function trouver(Request $request, string $id): ?Collection
+    private function trouver(Request $request, string $id, string $abilite = 'update'): ?Collection
     {
-        return Collection::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
-            ->first();
+        $collection = Collection::find($id);
+        if (! $collection || $request->user()->cannot($abilite, $collection)) {
+            return null;
+        }
+
+        return $collection;
     }
 
     /**

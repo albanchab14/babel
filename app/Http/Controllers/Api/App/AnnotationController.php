@@ -71,12 +71,10 @@ class AnnotationController extends Controller
     public function update(UpdateAnnotationRequest $request, string $id): JsonResponse
     {
         $annotation = Annotation::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
             ->with(['adresse.bibliotheque', 'adresse.texteBanni', 'utilisateur'])
-            ->first();
+            ->find($id);
 
-        if (! $annotation) {
+        if (! $annotation || $request->user()->cannot('update', $annotation)) {
             return $this->introuvable();
         }
 
@@ -106,12 +104,9 @@ class AnnotationController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse|Response
     {
-        $annotation = Annotation::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
-            ->first();
+        $annotation = Annotation::find($id);
 
-        if (! $annotation) {
+        if (! $annotation || $request->user()->cannot('delete', $annotation)) {
             return $this->introuvable();
         }
 

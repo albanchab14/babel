@@ -115,12 +115,10 @@ class MarquePageController extends Controller
     public function update(UpdateMarquePageRequest $request, string $id): JsonResponse
     {
         $mp = MarquePage::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
             ->with('adresse.bibliotheque')
-            ->first();
+            ->find($id);
 
-        if (! $mp) {
+        if (! $mp || $request->user()->cannot('update', $mp)) {
             return $this->introuvable();
         }
 
@@ -133,12 +131,9 @@ class MarquePageController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse|Response
     {
-        $mp = MarquePage::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
-            ->first();
+        $mp = MarquePage::find($id);
 
-        if (! $mp) {
+        if (! $mp || $request->user()->cannot('delete', $mp)) {
             return $this->introuvable();
         }
 

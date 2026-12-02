@@ -44,12 +44,9 @@ class HistoriqueController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse|Response
     {
-        $recherche = Recherche::query()
-            ->whereKey($id)
-            ->where('utilisateur_id', $request->user()->id)
-            ->first();
+        $recherche = Recherche::find($id);
 
-        if (! $recherche) {
+        if (! $recherche || $request->user()->cannot('delete', $recherche)) {
             return response()->json([
                 'erreurs' => [[
                     'code' => 'ERR_NOT_FOUND',

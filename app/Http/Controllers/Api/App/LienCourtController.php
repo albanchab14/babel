@@ -228,12 +228,9 @@ class LienCourtController extends Controller
 
     public function destroy(Request $request, string $slug): JsonResponse|Response
     {
-        $lien = LienCourt::query()
-            ->where('slug', $slug)
-            ->where('utilisateur_id', $request->user()->id)
-            ->first();
+        $lien = LienCourt::firstWhere('slug', $slug);
 
-        if (! $lien) {
+        if (! $lien || $request->user()->cannot('delete', $lien)) {
             return $this->introuvable('slug');
         }
 
