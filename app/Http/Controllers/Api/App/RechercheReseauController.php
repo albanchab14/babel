@@ -12,6 +12,7 @@ use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 class RechercheReseauController extends Controller
 {
@@ -84,10 +85,22 @@ class RechercheReseauController extends Controller
             'lancee_le' => now()->toIso8601String(),
         ];
 
-        Cache::put($cleCache, $etat, now()->addMinutes(15));
+        if (! Cache::add($cleCache, $etat, now()->addMinutes(15))) {
+            return response()->json([
+                'erreurs' => [[
+                    'code' => 'ERR_ALREADY_EXISTS',
+                    'champ' => 'identifiant',
+                    'message' => 'Une recherche avec cet identifiant existe déjà.',
+                ]],
+            ], 409);
+        }
 
         if ($interroges === []) {
-            RechercheReseauTerminee::dispatch($identifiant, 0, 0, $absents);
+            try {
+                RechercheReseauTerminee::dispatch($identifiant, 0, 0, $absents);
+            } catch (\Throwable $e) {
+                Log::warning("Diffusion Reverb ignorée pour la recherche {$identifiant} : {$e->getMessage()}");
+            }
         } else {
             foreach ($pairsEnLigne as $pair) {
                 InterrogerPairRechercheJob::dispatch(

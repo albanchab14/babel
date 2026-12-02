@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class InterrogerPairRechercheJob implements ShouldQueue
 {
@@ -32,41 +33,78 @@ class InterrogerPairRechercheJob implements ShouldQueue
 
         $resultat = $this->interroger($pair, $clientPair, $validateurReponse);
         $cleCache = "recherche_reseau:{$this->rechercheIdentifiant}";
+        $cleVerrou = "lock:{$cleCache}";
 
-        $etat = Cache::get($cleCache);
-        if (! is_array($etat)) {
+        $estNouveau = false;
+        $estTerminee = false;
+        $totalInterroges = 0;
+        $ontRepondu = 0;
+        $absentsFinaux = [];
+
+        Cache::lock($cleVerrou, 5)->block(5, function () use (
+            $cleCache,
+            $resultat,
+            &$estNouveau,
+            &$estTerminee,
+            &$totalInterroges,
+            &$ontRepondu,
+            &$absentsFinaux,
+        ): void {
+            $etat = Cache::get($cleCache);
+            if (! is_array($etat)) {
+                return;
+            }
+
+            $dejaPresent = collect($etat['resultats'] ?? [])
+                ->contains(fn (array $r): bool => ($r['bibliotheque'] ?? null) === $resultat['bibliotheque']);
+
+            if ($dejaPresent) {
+                return;
+            }
+
+            $estNouveau = true;
+            $etat['resultats'][] = $resultat;
+            $totalInterroges = count($etat['interroges']);
+            $estTerminee = count($etat['resultats']) >= $totalInterroges;
+
+            if ($estTerminee) {
+                $etat['etat'] = 'terminee';
+            }
+
+            Cache::put($cleCache, $etat, now()->addMinutes(15));
+
+            if ($estTerminee) {
+                $absentsFinaux = $etat['absents'];
+
+                foreach ($etat['resultats'] as $r) {
+                    if ($r['statut'] === 'trouve') {
+                        $ontRepondu++;
+                    } else {
+                        $absentsFinaux[] = $r['bibliotheque'];
+                    }
+                }
+
+                $absentsFinaux = array_values(array_unique($absentsFinaux));
+            }
+        });
+
+        if (! $estNouveau) {
             return;
         }
 
-        $etat['resultats'][] = $resultat;
-        $estTerminee = count($etat['resultats']) >= count($etat['interroges']);
+        $this->diffuserSansEchec(function () use ($resultat): void {
+            ResultatPairRecu::dispatch($this->rechercheIdentifiant, $resultat);
+        });
 
         if ($estTerminee) {
-            $etat['etat'] = 'terminee';
-        }
-
-        Cache::put($cleCache, $etat, now()->addMinutes(15));
-
-        ResultatPairRecu::dispatch($this->rechercheIdentifiant, $resultat);
-
-        if ($estTerminee) {
-            $ontRepondu = 0;
-            $absents = $etat['absents'];
-
-            foreach ($etat['resultats'] as $r) {
-                if ($r['statut'] === 'trouve') {
-                    $ontRepondu++;
-                } else {
-                    $absents[] = $r['bibliotheque'];
-                }
-            }
-
-            RechercheReseauTerminee::dispatch(
-                $this->rechercheIdentifiant,
-                count($etat['interroges']),
-                $ontRepondu,
-                array_values(array_unique($absents)),
-            );
+            $this->diffuserSansEchec(function () use ($totalInterroges, $ontRepondu, $absentsFinaux): void {
+                RechercheReseauTerminee::dispatch(
+                    $this->rechercheIdentifiant,
+                    $totalInterroges,
+                    $ontRepondu,
+                    $absentsFinaux,
+                );
+            });
         }
     }
 
@@ -130,5 +168,14 @@ class InterrogerPairRechercheJob implements ShouldQueue
             'texte_normalise' => $data['texte_normalise'],
             'recu_le' => now()->toIso8601String(),
         ];
+    }
+
+    private function diffuserSansEchec(callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            Log::warning("Diffusion Reverb ignorée pour la recherche {$this->rechercheIdentifiant} : {$e->getMessage()}");
+        }
     }
 }

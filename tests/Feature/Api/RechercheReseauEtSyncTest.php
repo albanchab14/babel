@@ -218,3 +218,65 @@ test('babel:verifier-pairs and InterrogerPairRechercheJob reject out-of-contract
     expect($etat['resultats'][0]['statut'])->toBe('sans_reponse')
         ->and($pair->fresh()->echecs_consecutifs)->toBe(2);
 });
+
+test('InterrogerPairRechercheJob deduplicates peer results and survives Reverb broadcast failures', function () {
+    $pair = Bibliotheque::factory()->create([
+        'identifiant' => 'pair-lock',
+        'url_actuelle' => 'http://pair-lock.test',
+        'etat' => 'en_ligne',
+    ]);
+
+    $uuid = '77777777-6666-4555-8444-333333333333';
+    Cache::put("recherche_reseau:{$uuid}", [
+        'identifiant' => $uuid,
+        'texte_normalise' => 'bonjour',
+        'mode' => 'exact',
+        'etat' => 'en_cours',
+        'locale' => ['bibliotheque' => 'alban-babel', 'adresse' => '0-w1-s1-v1:1'],
+        'interroges' => ['pair-lock'],
+        'absents' => [],
+        'resultats' => [],
+        'lancee_le' => now()->toIso8601String(),
+    ], now()->addMinutes(15));
+
+    Event::listen(ResultatPairRecu::class, function (): void {
+        throw new RuntimeException('Reverb down');
+    });
+
+    Http::fake([
+        'http://pair-lock.test/api/v1/recherches' => Http::response([
+            'bibliotheque' => 'pair-lock',
+            'texte_normalise' => 'bonjour',
+            'mode' => 'exact',
+            'adresse' => '0-w1-s1-v1:1',
+        ], 200),
+    ]);
+
+    // 1re exécution malgré panne Reverb -> cache mis à jour et recherche terminée
+    InterrogerPairRechercheJob::dispatchSync($uuid, $pair->id, 'bonjour', 'exact');
+    // 2e exécution pour le même pair -> ignorée par déduplication sous verrou
+    InterrogerPairRechercheJob::dispatchSync($uuid, $pair->id, 'bonjour', 'exact');
+
+    $etat = Cache::get("recherche_reseau:{$uuid}");
+    expect($etat['etat'])->toBe('terminee')
+        ->and($etat['resultats'])->toHaveCount(1);
+});
+
+test('POST /api/v1/app/recherches-reseau completes immediately when no online peer exists', function () {
+    Event::fake();
+
+    $uuid = '55555555-4444-4333-8222-111111111111';
+    $this->postJson('/api/v1/app/recherches-reseau', [
+        'identifiant' => $uuid,
+        'texte' => 'bonjour',
+        'mode' => 'exact',
+    ])
+        ->assertStatus(202)
+        ->assertJsonPath('interroges', []);
+
+    $this->getJson("/api/v1/app/recherches-reseau/{$uuid}")
+        ->assertOk()
+        ->assertJsonPath('etat', 'terminee');
+
+    Event::assertDispatched(RechercheReseauTerminee::class);
+});
