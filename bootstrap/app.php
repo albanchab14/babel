@@ -20,14 +20,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $proxiesBrut = env('TRUSTED_PROXIES', '127.0.0.1,::1');
-        $proxies = is_string($proxiesBrut) && trim($proxiesBrut) !== ''
-            ? array_values(array_filter(array_map('trim', explode(',', $proxiesBrut))))
-            : [];
-        if ($proxies !== []) {
-            $middleware->trustProxies(at: $proxies);
-        }
-
         $middleware->trimStrings(except: [
             'texte',
             'passage',

@@ -297,4 +297,5 @@ test('untrusted client cannot spoof X-Forwarded-For to bypass rate limiter while
 
     $requete->assertOk();
     expect(request()->isSecure())->toBeTrue();
+    expect(config('trustedproxy.proxies'))->toBe(['127.0.0.1', '::1']);
 });
