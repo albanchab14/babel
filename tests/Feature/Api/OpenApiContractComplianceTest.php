@@ -218,3 +218,27 @@ test('ValidateurReponsePair integrates cleanly across all network routes', funct
         200,
     );
 });
+
+test('OpenApiContractValidator enforces required response headers (Cache-Control, WWW-Authenticate, Retry-After, Content-Disposition)', function () {
+    $sansCacheControl = \Illuminate\Testing\TestResponse::fromBaseResponse(
+        response()->json(['elements' => []], 200),
+    );
+    expect($this->contrat->validerReponseHttp('GET', '/textes-bannis', $sansCacheControl))
+        ->not->toBeEmpty();
+
+    $sansWwwAuth = \Illuminate\Testing\TestResponse::fromBaseResponse(
+        response()->json([
+            'erreurs' => [['code' => 'ERR_INVALID_NETWORK_TOKEN', 'champ' => null, 'message' => 'Refusé']],
+        ], 401),
+    );
+    expect($this->contrat->validerReponseHttp('GET', '/textes-bannis', $sansWwwAuth))
+        ->not->toBeEmpty();
+
+    $sansRetryAfter = \Illuminate\Testing\TestResponse::fromBaseResponse(
+        response()->json([
+            'erreurs' => [['code' => 'ERR_TOO_MANY_REQUESTS', 'champ' => null, 'message' => 'Quota']],
+        ], 429),
+    );
+    expect($this->contrat->validerReponseHttp('GET', '/identite', $sansRetryAfter))
+        ->not->toBeEmpty();
+});

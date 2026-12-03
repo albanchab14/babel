@@ -2,12 +2,20 @@
 
 namespace Tests\Support;
 
+use Illuminate\Testing\TestResponse;
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\SchemaLoader;
+use Opis\JsonSchema\Validator;
 use Symfony\Component\Yaml\Yaml;
 
 class OpenApiContractValidator
 {
+    private const DOC_URI = 'https://babel.local/openapi.json';
+
     /** @var array<string, mixed>|null */
     private static ?array $spec = null;
+
+    private static ?Validator $validator = null;
 
     /**
      * @return array<string, mixed>
@@ -23,41 +31,225 @@ class OpenApiContractValidator
         return self::$spec;
     }
 
+    private static function validator(): Validator
+    {
+        if (self::$validator === null) {
+            $specObject = json_decode(
+                json_encode(self::spec(), JSON_THROW_ON_ERROR),
+                false,
+                512,
+                JSON_THROW_ON_ERROR,
+            );
+
+            $validator = new Validator(max_errors: 10, stop_at_first_error: false);
+            $validator->resolver()->registerRaw($specObject, self::DOC_URI);
+            self::$validator = $validator;
+        }
+
+        return self::$validator;
+    }
+
     /**
-     * Valide une réponse HTTP réelle contre le schéma défini dans `openapi.yaml`.
+     * Valide une réponse HTTP Laravel complète (statut, en-têtes, Content-Type et corps JSON) contre `openapi.yaml`.
      *
-     * @return list<string> Liste des violations (vide si conforme)
+     * @param  TestResponse<\Symfony\Component\HttpFoundation\Response>  $response
+     * @return list<string>
+     */
+    public function validerReponseHttp(string $methode, string $cheminOpenApi, TestResponse $response): array
+    {
+        $statut = $response->getStatusCode();
+        $spec = self::spec();
+        $methodLower = strtolower($methode);
+
+        $operation = $spec['paths'][$cheminOpenApi][$methodLower] ?? null;
+        if (! is_array($operation)) {
+            return ["Opération introuvable dans openapi.yaml : {$methode} {$cheminOpenApi}"];
+        }
+
+        $responses = $operation['responses'] ?? [];
+        $responseDef = $responses[(string) $statut] ?? $responses[$statut] ?? null;
+        if (! is_array($responseDef)) {
+            return ["Statut {$statut} non documenté dans openapi.yaml pour {$methode} {$cheminOpenApi}"];
+        }
+
+        $responseDef = $this->resoudreRef($responseDef, $spec);
+        $erreurs = [];
+
+        // 1. Vérification des en-têtes déclarés dans openapi.yaml
+        $headersSpec = $responseDef['headers'] ?? [];
+        if (is_array($headersSpec)) {
+            foreach ($headersSpec as $nomHeader => $defHeader) {
+                if (! is_array($defHeader)) {
+                    continue;
+                }
+                $defHeader = $this->resoudreRef($defHeader, $spec);
+                $headerSchema = $defHeader['schema'] ?? null;
+                $estRequis = ($defHeader['required'] ?? false) === true
+                    || in_array(strtolower((string) $nomHeader), ['cache-control', 'www-authenticate', 'content-disposition'], true);
+
+                $valeur = $response->headers->get((string) $nomHeader);
+                if ($valeur === null || $valeur === '') {
+                    if ($estRequis) {
+                        $erreurs[] = "{$methode} {$cheminOpenApi} ({$statut}) : en-tête requis '{$nomHeader}' absent";
+                    }
+
+                    continue;
+                }
+
+                if (is_array($headerSchema)) {
+                    $erreurs = array_merge(
+                        $erreurs,
+                        $this->validerEnTete((string) $nomHeader, (string) $valeur, $headerSchema, "{$methode} {$cheminOpenApi} ({$statut})"),
+                    );
+                }
+            }
+        }
+
+        // 2. Vérification du Content-Type et du corps JSON
+        $schema = $responseDef['content']['application/json']['schema'] ?? null;
+        $contenu = (string) $response->getContent();
+
+        if (! is_array($schema)) {
+            if ($statut === 204 && $contenu !== '') {
+                $erreurs[] = "{$methode} {$cheminOpenApi} (204) : le corps doit être vide";
+            }
+
+            return $erreurs;
+        }
+
+        $contentType = (string) $response->headers->get('Content-Type', '');
+        if (! str_contains(strtolower($contentType), 'application/json')) {
+            $erreurs[] = "{$methode} {$cheminOpenApi} ({$statut}) : Content-Type attendu application/json, reçu '{$contentType}'";
+        }
+
+        try {
+            $corpsObjet = json_decode($contenu, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            $erreurs[] = "{$methode} {$cheminOpenApi} ({$statut}) : JSON invalide ({$e->getMessage()})";
+
+            return $erreurs;
+        }
+
+        return array_merge(
+            $erreurs,
+            $this->validerValeurAvecOpis($schema, $corpsObjet),
+        );
+    }
+
+    /**
+     * Valide une donnée déjà décodée contre le schéma de réponse OpenAPI.
+     *
+     * @return list<string>
      */
     public function validerReponse(string $methode, string $cheminOpenApi, int $statut, mixed $corpsJson): array
     {
         $spec = self::spec();
         $methodLower = strtolower($methode);
 
-        $pathItem = $spec['paths'][$cheminOpenApi] ?? null;
-        if (! is_array($pathItem)) {
-            return ["Chemin OpenAPI introuvable : {$cheminOpenApi}"];
-        }
-
-        $operation = $pathItem[$methodLower] ?? null;
+        $operation = $spec['paths'][$cheminOpenApi][$methodLower] ?? null;
         if (! is_array($operation)) {
-            return ["Méthode {$methode} introuvable sur {$cheminOpenApi}"];
+            return ["Opération introuvable dans openapi.yaml : {$methode} {$cheminOpenApi}"];
         }
 
         $responses = $operation['responses'] ?? [];
-        $statusKey = (string) $statut;
-        $responseDef = $responses[$statusKey] ?? $responses[(int) $statut] ?? null;
+        $responseDef = $responses[(string) $statut] ?? $responses[$statut] ?? null;
         if (! is_array($responseDef)) {
-            return ["Statut {$statut} non documenté sur {$methode} {$cheminOpenApi}"];
+            return ["Statut {$statut} non documenté dans openapi.yaml pour {$methode} {$cheminOpenApi}"];
         }
 
         $responseDef = $this->resoudreRef($responseDef, $spec);
-
         $schema = $responseDef['content']['application/json']['schema'] ?? null;
-        if ($schema === null) {
+        if (! is_array($schema)) {
             return [];
         }
 
-        return $this->validerSchema($schema, $corpsJson, '$', $spec);
+        $corpsObjet = json_decode(json_encode($corpsJson, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+
+        return $this->validerValeurAvecOpis($schema, $corpsObjet);
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     * @return list<string>
+     */
+    private function validerEnTete(string $nomHeader, string $valeur, array $schema, string $contexte): array
+    {
+        $schema = $this->resoudreRef($schema, self::spec());
+
+        if (strtolower($nomHeader) === 'cache-control' && ($schema['const'] ?? null) === 'no-store') {
+            if (! str_contains(strtolower($valeur), 'no-store')) {
+                return ["{$contexte} : en-tête Cache-Control doit contenir 'no-store', reçu '{$valeur}'"];
+            }
+
+            return [];
+        }
+
+        $valeurTypee = ($schema['type'] ?? null) === 'integer' && preg_match('/\A-?\d+\z/', $valeur) === 1
+            ? (int) $valeur
+            : $valeur;
+
+        return array_map(
+            fn (string $err): string => "{$contexte} [Header {$nomHeader}] : {$err}",
+            $this->validerValeurAvecOpis($schema, $valeurTypee),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     * @return list<string>
+     */
+    private function validerValeurAvecOpis(array $schema, mixed $valeur): array
+    {
+        $schemaNormalise = $this->preparerSchemaPourOpis($schema);
+        $schemaNormalise['$schema'] = 'https://json-schema.org/draft/2020-12/schema';
+
+        $schemaObjet = json_decode(
+            json_encode($schemaNormalise, JSON_THROW_ON_ERROR),
+            false,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+
+        $resultat = self::validator()->validate($valeur, $schemaObjet);
+        if ($resultat->isValid()) {
+            return [];
+        }
+
+        $error = $resultat->error();
+        if ($error === null) {
+            return ['Erreur de validation JSON Schema inconnue.'];
+        }
+
+        $formatter = new ErrorFormatter;
+        $formatees = $formatter->format($error, true);
+        $messages = [];
+
+        foreach ($formatees as $chemin => $liste) {
+            foreach ((array) $liste as $msg) {
+                $messages[] = "{$chemin}: {$msg}";
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Réécrit les $ref internes (#/...) vers l'URI enregistrée d'openapi.yaml pour Opis SchemaResolver.
+     *
+     * @param  array<string|int, mixed>  $node
+     * @return array<string|int, mixed>
+     */
+    private function preparerSchemaPourOpis(array $node): array
+    {
+        foreach ($node as $cle => $val) {
+            if ($cle === '$ref' && is_string($val) && str_starts_with($val, '#/')) {
+                $node[$cle] = self::DOC_URI.$val;
+            } elseif (is_array($val)) {
+                $node[$cle] = $this->preparerSchemaPourOpis($val);
+            }
+        }
+
+        return $node;
     }
 
     /**
@@ -91,173 +283,5 @@ class OpenApiContractValidator
         }
 
         return $node;
-    }
-
-    /**
-     * @param  array<string, mixed>  $schema
-     * @param  array<string, mixed>  $spec
-     * @return list<string>
-     */
-    private function validerSchema(array $schema, mixed $valeur, string $chemin, array $spec): array
-    {
-        $schema = $this->resoudreRef($schema, $spec);
-        $erreurs = [];
-
-        if (isset($schema['allOf']) && is_array($schema['allOf'])) {
-            foreach ($schema['allOf'] as $sousSchema) {
-                if (is_array($sousSchema)) {
-                    $erreurs = array_merge($erreurs, $this->validerSchema($sousSchema, $valeur, $chemin, $spec));
-                }
-            }
-
-            return $erreurs;
-        }
-
-        if (isset($schema['oneOf']) && is_array($schema['oneOf'])) {
-            $valides = 0;
-            $details = [];
-            foreach ($schema['oneOf'] as $idx => $sousSchema) {
-                if (! is_array($sousSchema)) {
-                    continue;
-                }
-                $subErrs = $this->validerSchema($sousSchema, $valeur, $chemin, $spec);
-                if ($subErrs === []) {
-                    $valides++;
-                } else {
-                    $details[] = "branche {$idx}: ".implode('; ', $subErrs);
-                }
-            }
-
-            if ($valides !== 1) {
-                $erreurs[] = "{$chemin}: doit satisfaire exactement 1 schéma oneOf ({$valides} valides) [".implode(' | ', $details).']';
-            }
-
-            return $erreurs;
-        }
-
-        if (isset($schema['anyOf']) && is_array($schema['anyOf'])) {
-            foreach ($schema['anyOf'] as $sousSchema) {
-                if (is_array($sousSchema) && $this->validerSchema($sousSchema, $valeur, $chemin, $spec) === []) {
-                    return [];
-                }
-            }
-
-            return ["{$chemin}: ne satisfait aucun schéma anyOf"];
-        }
-
-        if (array_key_exists('const', $schema)) {
-            if ($valeur !== $schema['const']) {
-                return ["{$chemin}: attendu const=".json_encode($schema['const']).', reçu '.json_encode($valeur)];
-            }
-
-            return [];
-        }
-
-        if (isset($schema['enum']) && is_array($schema['enum'])) {
-            if (! in_array($valeur, $schema['enum'], true)) {
-                $erreurs[] = "{$chemin}: valeur ".json_encode($valeur).' absente de enum ['.implode(', ', array_map('json_encode', $schema['enum'])).']';
-            }
-        }
-
-        if (isset($schema['type'])) {
-            $types = is_array($schema['type']) ? $schema['type'] : [$schema['type']];
-            $typeValide = false;
-
-            foreach ($types as $t) {
-                if ($this->correspondType((string) $t, $valeur)) {
-                    $typeValide = true;
-                    break;
-                }
-            }
-
-            if (! $typeValide) {
-                return ["{$chemin}: type attendu [".implode('|', $types).'], reçu '.get_debug_type($valeur)];
-            }
-        }
-
-        if ($valeur === null) {
-            return $erreurs;
-        }
-
-        if (is_string($valeur)) {
-            if (isset($schema['minLength']) && mb_strlen($valeur) < (int) $schema['minLength']) {
-                $erreurs[] = "{$chemin}: longueur < minLength ({$schema['minLength']})";
-            }
-            if (isset($schema['maxLength']) && mb_strlen($valeur) > (int) $schema['maxLength']) {
-                $erreurs[] = "{$chemin}: longueur > maxLength ({$schema['maxLength']})";
-            }
-            if (isset($schema['pattern']) && is_string($schema['pattern'])) {
-                $motif = '/'.str_replace('/', '\\/', $schema['pattern']).'/u';
-                if (preg_match($motif, $valeur) !== 1) {
-                    $erreurs[] = "{$chemin}: ne correspond pas au pattern {$schema['pattern']} (valeur: ".json_encode(mb_substr($valeur, 0, 80)).')';
-                }
-            }
-        }
-
-        if (is_int($valeur) || is_float($valeur)) {
-            if (isset($schema['minimum']) && $valeur < $schema['minimum']) {
-                $erreurs[] = "{$chemin}: {$valeur} < minimum ({$schema['minimum']})";
-            }
-            if (isset($schema['maximum']) && $valeur > $schema['maximum']) {
-                $erreurs[] = "{$chemin}: {$valeur} > maximum ({$schema['maximum']})";
-            }
-        }
-
-        if (is_array($valeur) && isset($schema['items']) && is_array($schema['items'])) {
-            if (! array_is_list($valeur)) {
-                return ["{$chemin}: tableau liste attendu"];
-            }
-            if (isset($schema['minItems']) && count($valeur) < (int) $schema['minItems']) {
-                $erreurs[] = "{$chemin}: count < minItems ({$schema['minItems']})";
-            }
-            if (isset($schema['maxItems']) && count($valeur) > (int) $schema['maxItems']) {
-                $erreurs[] = "{$chemin}: count > maxItems ({$schema['maxItems']})";
-            }
-            foreach ($valeur as $idx => $item) {
-                $erreurs = array_merge($erreurs, $this->validerSchema($schema['items'], $item, "{$chemin}[{$idx}]", $spec));
-            }
-
-            return $erreurs;
-        }
-
-        if (is_array($valeur) && (isset($schema['properties']) || isset($schema['required']))) {
-            $required = $schema['required'] ?? [];
-            foreach ($required as $champ) {
-                if (! array_key_exists($champ, $valeur)) {
-                    $erreurs[] = "{$chemin}.{$champ}: champ requis manquant";
-                }
-            }
-
-            $properties = is_array($schema['properties'] ?? null) ? $schema['properties'] : [];
-            if (($schema['additionalProperties'] ?? true) === false) {
-                foreach (array_keys($valeur) as $cle) {
-                    if (! array_key_exists($cle, $properties)) {
-                        $erreurs[] = "{$chemin}.{$cle}: propriété supplémentaire interdite par additionalProperties: false";
-                    }
-                }
-            }
-
-            foreach ($properties as $cle => $propSchema) {
-                if (array_key_exists($cle, $valeur) && is_array($propSchema)) {
-                    $erreurs = array_merge($erreurs, $this->validerSchema($propSchema, $valeur[$cle], "{$chemin}.{$cle}", $spec));
-                }
-            }
-        }
-
-        return $erreurs;
-    }
-
-    private function correspondType(string $type, mixed $valeur): bool
-    {
-        return match ($type) {
-            'null' => $valeur === null,
-            'string' => is_string($valeur),
-            'integer' => is_int($valeur),
-            'number' => is_int($valeur) || is_float($valeur),
-            'boolean' => is_bool($valeur),
-            'array' => is_array($valeur) && array_is_list($valeur),
-            'object' => is_array($valeur) && ($valeur === [] || ! array_is_list($valeur)),
-            default => true,
-        };
     }
 }
