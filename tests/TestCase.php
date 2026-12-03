@@ -5,12 +5,13 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\OpenApiContractValidator;
 
 abstract class TestCase extends BaseTestCase
 {
     /**
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse<Response>
      */
     protected function createTestResponse($response, $request): TestResponse
     {

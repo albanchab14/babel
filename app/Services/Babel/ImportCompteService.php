@@ -161,7 +161,10 @@ class ImportCompteService
             ],
         );
 
-        preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+):(\d+)\z/', $adresseStr, $m);
+        if (preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+):(\d+)\z/', $adresseStr, $m) !== 1) {
+            throw new \InvalidArgumentException("Adresse invalide lors de l'import : {$adresseStr}");
+        }
+
         $adresseLivre = sprintf('%s-w%d-s%d-v%d', $m[1], (int) $m[2], (int) $m[3], (int) $m[4]);
         $estDistante = $bib->id !== $locale->id;
 

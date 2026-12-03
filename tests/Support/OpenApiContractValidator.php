@@ -4,8 +4,8 @@ namespace Tests\Support;
 
 use Illuminate\Testing\TestResponse;
 use Opis\JsonSchema\Errors\ErrorFormatter;
-use Opis\JsonSchema\SchemaLoader;
 use Opis\JsonSchema\Validator;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Yaml\Yaml;
 
 class OpenApiContractValidator
@@ -52,7 +52,7 @@ class OpenApiContractValidator
     /**
      * Valide une réponse HTTP Laravel complète (statut, en-têtes, Content-Type et corps JSON) contre `openapi.yaml`.
      *
-     * @param  TestResponse<\Symfony\Component\HttpFoundation\Response>  $response
+     * @param  TestResponse<Response>  $response
      * @return list<string>
      */
     public function validerReponseHttp(string $methode, string $cheminOpenApi, TestResponse $response): array

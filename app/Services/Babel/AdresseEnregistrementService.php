@@ -84,7 +84,16 @@ class AdresseEnregistrementService
             ];
         }
 
-        preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+)(?::(\d+))?\z/', $adresseBrute, $m);
+        if (preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+)(?::(\d+))?\z/', $adresseBrute, $m) !== 1) {
+            $erreur = new Erreur(CodeErreur::AdresseMalEcrite, 'adresse');
+
+            return [
+                'ok' => false,
+                'statut' => 422,
+                'erreurs' => [$erreur->versTableau()],
+            ];
+        }
+
         $hexagone = $m[1];
         $mur = (int) $m[2];
         $etagere = (int) $m[3];

@@ -69,8 +69,10 @@ class RechercheReseauController extends Controller
             ->get();
 
         $pairsEnLigne = $pairs->where('etat', 'en_ligne')->values();
-        $interroges = $pairsEnLigne->pluck('identifiant')->all();
-        $absents = $pairs->where('etat', '!=', 'en_ligne')->pluck('identifiant')->values()->all();
+        /** @var list<string> $interroges */
+        $interroges = array_values(array_map('strval', $pairsEnLigne->pluck('identifiant')->all()));
+        /** @var list<string> $absents */
+        $absents = array_values(array_map('strval', $pairs->where('etat', '!=', 'en_ligne')->pluck('identifiant')->all()));
 
         $etat = [
             'identifiant' => $identifiant,

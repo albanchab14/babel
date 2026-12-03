@@ -53,9 +53,21 @@ class ClientPairService
 
         if ($response->status() === 404) {
             $this->enregistrerSucces($pair);
-            $erreurs = $response->json('erreurs');
-            if (is_array($erreurs) && $erreurs !== []) {
-                return ['ok' => false, 'statut' => 404, 'erreurs' => $erreurs];
+            $erreursRaw = $response->json('erreurs');
+            if (is_array($erreursRaw) && $erreursRaw !== []) {
+                $erreursFormatees = [];
+                foreach ($erreursRaw as $err) {
+                    if (is_array($err) && is_string($err['code'] ?? null) && is_string($err['message'] ?? null)) {
+                        $erreursFormatees[] = [
+                            'code' => $err['code'],
+                            'champ' => is_string($err['champ'] ?? null) ? $err['champ'] : null,
+                            'message' => $err['message'],
+                        ];
+                    }
+                }
+                if ($erreursFormatees !== []) {
+                    return ['ok' => false, 'statut' => 404, 'erreurs' => $erreursFormatees];
+                }
             }
 
             return [
@@ -123,6 +135,7 @@ class ClientPairService
     }
 
     /**
+     * @param  array<string, mixed>  $query
      * @param  callable(mixed): bool|null  $validateurContrat
      * @return array{ok: true, data: array<string, mixed>}
      *                                                     | array{ok: false, statut: int, erreurs: list<array{code: string, champ: string|null, message: string}>, retry_after?: int}

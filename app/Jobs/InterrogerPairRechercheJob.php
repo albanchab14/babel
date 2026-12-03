@@ -55,8 +55,14 @@ class InterrogerPairRechercheJob implements ShouldQueue
                 return;
             }
 
-            $dejaPresent = collect($etat['resultats'] ?? [])
-                ->contains(fn (array $r): bool => ($r['bibliotheque'] ?? null) === $resultat['bibliotheque']);
+            $dejaPresent = false;
+            $resultatsActuels = is_array($etat['resultats'] ?? null) ? $etat['resultats'] : [];
+            foreach ($resultatsActuels as $rExistant) {
+                if (is_array($rExistant) && ($rExistant['bibliotheque'] ?? null) === $resultat['bibliotheque']) {
+                    $dejaPresent = true;
+                    break;
+                }
+            }
 
             if ($dejaPresent) {
                 return;

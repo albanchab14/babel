@@ -6,6 +6,7 @@ use App\Models\TexteBanni;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\OpenApiContractValidator;
 
 uses(RefreshDatabase::class);
@@ -220,13 +221,13 @@ test('ValidateurReponsePair integrates cleanly across all network routes', funct
 });
 
 test('OpenApiContractValidator enforces required response headers (Cache-Control, WWW-Authenticate, Retry-After, Content-Disposition)', function () {
-    $sansCacheControl = \Illuminate\Testing\TestResponse::fromBaseResponse(
+    $sansCacheControl = TestResponse::fromBaseResponse(
         response()->json(['elements' => []], 200),
     );
     expect($this->contrat->validerReponseHttp('GET', '/textes-bannis', $sansCacheControl))
         ->not->toBeEmpty();
 
-    $sansWwwAuth = \Illuminate\Testing\TestResponse::fromBaseResponse(
+    $sansWwwAuth = TestResponse::fromBaseResponse(
         response()->json([
             'erreurs' => [['code' => 'ERR_INVALID_NETWORK_TOKEN', 'champ' => null, 'message' => 'Refusé']],
         ], 401),
@@ -234,7 +235,7 @@ test('OpenApiContractValidator enforces required response headers (Cache-Control
     expect($this->contrat->validerReponseHttp('GET', '/textes-bannis', $sansWwwAuth))
         ->not->toBeEmpty();
 
-    $sansRetryAfter = \Illuminate\Testing\TestResponse::fromBaseResponse(
+    $sansRetryAfter = TestResponse::fromBaseResponse(
         response()->json([
             'erreurs' => [['code' => 'ERR_TOO_MANY_REQUESTS', 'champ' => null, 'message' => 'Quota']],
         ], 429),

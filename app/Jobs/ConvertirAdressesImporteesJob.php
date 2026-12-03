@@ -84,7 +84,9 @@ class ConvertirAdressesImporteesJob implements ShouldQueue
                 $texteNormalise = $normaliseur->normaliserPage($textePage);
                 $nouvelleAdresseStr = $moteur->chercher($texteNormalise, 'page');
 
-                preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+):(\d+)\z/', $nouvelleAdresseStr, $m);
+                if (preg_match('/\A([^-]+)-w(\d+)-s(\d+)-v(\d+):(\d+)\z/', $nouvelleAdresseStr, $m) !== 1) {
+                    continue;
+                }
                 $adresseLivre = sprintf('%s-w%d-s%d-v%d', $m[1], (int) $m[2], (int) $m[3], (int) $m[4]);
 
                 DB::transaction(function () use ($locale, $ancienneAdresse, $nouvelleAdresseStr, $adresseLivre, $m): void {

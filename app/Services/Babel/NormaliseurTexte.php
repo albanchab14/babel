@@ -52,7 +52,10 @@ class NormaliseurTexte
         if (class_exists(\Normalizer::class)) {
             $decomp = \Normalizer::normalize($texte, \Normalizer::FORM_D);
             if ($decomp !== false) {
-                $texte = preg_replace('/\p{Mn}+/u', '', $decomp) ?? $texte;
+                $sansAccents = preg_replace('/\p{Mn}+/u', '', $decomp);
+                if (is_string($sansAccents)) {
+                    $texte = $sansAccents;
+                }
             }
         }
 
