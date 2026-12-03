@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\RoleUtilisateur;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\Collection;
@@ -36,7 +37,7 @@ class DatabaseSeeder extends Seeder
             [
                 'pseudo' => 'admin',
                 'password' => 'password',
-                'role' => 'admin',
+                'role' => RoleUtilisateur::Admin,
                 'email_verified_at' => now(),
             ],
         );

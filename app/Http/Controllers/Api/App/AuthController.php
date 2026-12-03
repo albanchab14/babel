@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\App;
 
+use App\Enums\RoleUtilisateur;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\App\ConnexionRequest;
 use App\Http\Requests\App\InscriptionRequest;
@@ -53,7 +54,7 @@ class AuthController extends Controller
             'pseudo' => $valide['pseudo'],
             'email' => $valide['email'],
             'password' => $valide['mot_de_passe'],
-            'role' => 'membre',
+            'role' => RoleUtilisateur::Membre,
         ]);
 
         $jeton = $user->createToken('session')->plainTextToken;

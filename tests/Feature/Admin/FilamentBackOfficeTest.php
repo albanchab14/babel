@@ -27,6 +27,11 @@ test('admin panel allows active admin and denies membre and suspended admin with
     $membre = User::factory()->create();
     $adminSuspendu = User::factory()->admin()->create(['suspendu_le' => now()]);
 
+    expect($admin->isAdmin())->toBeTrue()
+        ->and($membre->isAdmin())->toBeFalse()
+        ->and($adminSuspendu->isAdmin())->toBeTrue()
+        ->and($adminSuspendu->estSuspendu())->toBeTrue();
+
     $this->actingAs($admin)
         ->get('/admin')
         ->assertOk();

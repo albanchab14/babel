@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\RoleUtilisateur;
 use App\Filament\Resources\UtilisateurResource\Pages;
 use App\Models\User;
 use App\Services\Babel\ModerationService;
@@ -47,8 +48,7 @@ class UtilisateurResource extends Resource
                     ->sortable(),
                 TextColumn::make('role')
                     ->label('Rôle')
-                    ->badge()
-                    ->color(fn (string $state): string => $state === 'admin' ? 'warning' : 'gray'),
+                    ->badge(),
                 TextColumn::make('suspendu_le')
                     ->label('État')
                     ->badge()
@@ -68,10 +68,7 @@ class UtilisateurResource extends Resource
             ->filters([
                 SelectFilter::make('role')
                     ->label('Rôle')
-                    ->options([
-                        'membre' => 'Membre',
-                        'admin' => 'Administrateur',
-                    ]),
+                    ->options(RoleUtilisateur::class),
                 TernaryFilter::make('suspendu')
                     ->label('État du compte')
                     ->placeholder('Tous')
@@ -101,15 +98,15 @@ class UtilisateurResource extends Resource
                     ->icon(Heroicon::OutlinedShieldCheck)
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (User $record): bool => $record->role !== 'admin')
-                    ->action(fn (User $record) => $record->forceFill(['role' => 'admin'])->save()),
+                    ->visible(fn (User $record): bool => ! $record->isAdmin())
+                    ->action(fn (User $record) => $record->forceFill(['role' => RoleUtilisateur::Admin])->save()),
                 Action::make('retrograder')
                     ->label('Rétrograder')
                     ->icon(Heroicon::OutlinedUser)
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->visible(fn (User $record): bool => $record->role === 'admin' && $record->id !== auth()->id())
-                    ->action(fn (User $record) => $record->forceFill(['role' => 'membre'])->save()),
+                    ->visible(fn (User $record): bool => $record->isAdmin() && $record->id !== auth()->id())
+                    ->action(fn (User $record) => $record->forceFill(['role' => RoleUtilisateur::Membre])->save()),
                 DeleteAction::make()
                     ->label('Supprimer')
                     ->visible(fn (User $record): bool => $record->id !== auth()->id()),

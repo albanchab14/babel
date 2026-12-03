@@ -20,7 +20,7 @@ class UtilisateurResource extends JsonResource
             'id' => (string) $this->id,
             'pseudo' => $this->pseudo,
             'email' => $this->email,
-            'role' => $this->role,
+            'role' => $this->role->value,
             'cree_le' => $this->created_at->toIso8601String(),
         ];
     }

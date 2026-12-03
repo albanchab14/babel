@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RoleUtilisateur;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -14,6 +15,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * @property RoleUtilisateur $role
+ */
 #[Fillable(['pseudo', 'email', 'password', 'role', 'suspendu_le', 'derniere_connexion_le'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasName
@@ -24,6 +28,7 @@ class User extends Authenticatable implements FilamentUser, HasName
     protected function casts(): array
     {
         return [
+            'role' => RoleUtilisateur::class,
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'suspendu_le' => 'datetime',
@@ -33,7 +38,7 @@ class User extends Authenticatable implements FilamentUser, HasName
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === RoleUtilisateur::Admin;
     }
 
     public function estSuspendu(): bool
@@ -43,7 +48,7 @@ class User extends Authenticatable implements FilamentUser, HasName
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->role === 'admin' && $this->suspendu_le === null;
+        return $this->isAdmin() && ! $this->estSuspendu();
     }
 
     public function getFilamentName(): string

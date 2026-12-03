@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RoleUtilisateur;
 use App\Models\ActiviteJour;
 use App\Models\Adresse;
 use App\Models\Annotation;
@@ -65,7 +66,8 @@ test('database seeder initializes local library, default settings, admin user, a
         ->and(Reglage::find('inscriptions_ouvertes')?->valeur)->toBe('1')
         ->and(Reglage::find('api_rate_limit')?->valeur)->toBe('60')
         ->and($admin)->not->toBeNull()
-        ->and($admin?->role)->toBe('admin')
+        ->and($admin?->isAdmin())->toBeTrue()
+        ->and($admin?->role)->toBe(RoleUtilisateur::Admin)
         ->and($collection)->not->toBeNull()
         ->and($collection?->pages)->toHaveCount(2)
         ->and($collection?->pages->map(fn ($p) => $p->adresse->formater())->all())
